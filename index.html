@@ -2806,8 +2806,8 @@
       <option value="VOLCANIC">Board: Volcanic</option>
       <option value="DEEP_SEA">Board: Deep Sea</option>
       <option value="RAINBOW">Board: Rainbow</option>
-      <option value="CLASSIC_WOOD">Board: Classic Wood</option>
-      <option value="TOURNAMENT" selected>Board: Tournament</option>
+      <option value="CLASSIC_WOOD" selected>Board: Classic Wood</option>
+      <option value="TOURNAMENT">Board: Tournament</option>
       <option value="NEON_GRID">Board: Neon Grid</option>
       <option value="MARBLE">Board: Marble</option>
       <option value="EBONY_IVORY">Board: Ebony &amp; Ivory</option>
@@ -5991,7 +5991,7 @@ function loadPreferredBoardTheme() {
     const v = localStorage.getItem(BOARD_THEME_STORAGE_KEY);
     if (v && BOARD_THEMES[v]) return v;
   } catch {}
-  return 'TOURNAMENT';   // first visit: the familiar club-mat look, easiest to read; the showier boards are there to discover
+  return 'CLASSIC_WOOD';   // first visit: Classic Wood (Jimmy's pick, 2026-12-16); the showier boards are there to discover
 }
 
 // In Immersive mode the robot ("little dude") takes on each board's colours (2026-12-15): [shell, border, accent, pupil].
@@ -6019,7 +6019,7 @@ function applyRobotTheme() {
 }
 
 function applyBoardTheme(themeKey, persist = true) {
-  const key = BOARD_THEMES[themeKey] ? themeKey : 'TOURNAMENT';
+  const key = BOARD_THEMES[themeKey] ? themeKey : 'CLASSIC_WOOD';
   const theme = BOARD_THEMES[key];
   const palette = BOARD_PALETTES[theme.palette] || BOARD_PALETTES.POLAR_NIGHT;
   const effect = BOARD_EFFECTS[theme.effect] || BOARD_EFFECTS.NONE;
