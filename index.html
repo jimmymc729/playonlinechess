@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>try { var dm = localStorage.getItem('chess_display_mode_v1'); document.documentElement.dataset.mode = (dm === 'light' || dm === 'immersive' || dm === 'dark') ? dm : (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); } catch (e) { document.documentElement.dataset.mode = 'dark'; }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-43YPXWRFZC"></script>
@@ -12,11 +13,14 @@
   gtag('config', 'G-43YPXWRFZC');
 </script>
 <title>Chess Online - Play Free in Your Browser</title>
-<meta name="description" content="Play Chess online for free in your browser. Challenge the computer, play pass-and-play, or share async turn links.">
+<meta name="description" content="Play chess free in your browser. Take on the computer, play a friend on one device, or send a challenge link. No sign-up, no download.">
+<meta name="theme-color" content="#061225">
 <meta property="og:title" content="Chess Online - Play Free in Your Browser">
-<meta property="og:description" content="Play Chess online for free in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:description" content="Play chess free in your browser. Take on the computer, play a friend on one device, or send a challenge link. No sign-up, no download.">
 <meta name="twitter:title" content="Chess Online - Play Free in Your Browser">
-<meta name="twitter:description" content="Play Chess online for free in your browser.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:description" content="Play chess free in your browser. Take on the computer, play a friend on one device, or send a challenge link. No sign-up, no download.">
 <link rel="icon" type="image/svg+xml" href="./chess-favicon.svg">
 <link rel="shortcut icon" href="./chess-favicon.svg">
 <style>
@@ -91,6 +95,12 @@
   }
 
   .hidden { display: none !important; }
+  .site-credits { margin: 14px 0 0; font-size: 11px; font-weight: 600; letter-spacing: 0.2px; opacity: 0.55; text-align: center; }
+  .site-credits a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .site-credits a:hover { opacity: 1; }
+  .more-games { display: inline-block; margin: 16px auto 0; padding: 7px 14px; border-radius: 999px; border: 1px solid currentColor; font-size: 13px; font-weight: 700; color: inherit; text-decoration: none; opacity: 0.8; transition: opacity 150ms ease, transform 150ms ease; }
+  .more-games:hover, .more-games:focus-visible { opacity: 1; transform: translateY(-1px); }
+  .overlay .more-games { align-self: center; }
 
   #topbar {
     padding:
@@ -457,10 +467,13 @@
     height: clamp(64px, 14vw, 110px);
     border-radius: var(--cpu-face-radius);
     border: 2px solid var(--cpu-shell-border);
+    /* the faint screen grid, drawn as one repeating gradient each way (not tiny 8px tiles with pixelated scaling,
+       which Chrome sometimes drew as bright magenta dashes when Immersive mode's scene animated behind it) */
     background:
-      linear-gradient(90deg, var(--cpu-grid) 1px, transparent 1px) 0 0 / 8px 8px,
-      linear-gradient(var(--cpu-grid) 1px, transparent 1px) 0 0 / 8px 8px,
+      repeating-linear-gradient(90deg, var(--cpu-grid) 0 1px, transparent 1px 8px),
+      repeating-linear-gradient(0deg, var(--cpu-grid) 0 1px, transparent 1px 8px),
       var(--cpu-shell-bg);
+    isolation: isolate;
     box-shadow: inset 0 0 0 1px var(--cpu-inset-glow), 0 0 10px var(--cpu-outer-glow);
     display: flex;
     flex-direction: column;
@@ -468,7 +481,6 @@
     justify-content: center;
     gap: 7px;
     flex: 0 0 auto;
-    image-rendering: pixelated;
     clip-path: var(--cpu-face-clip);
     position: relative;
     overflow: hidden;
@@ -572,6 +584,12 @@
     bottom: auto;
     transform: translateY(-50%);
   }
+
+  /* phones: the robot sits at the board's corner, so its bubble opens inward (it used to open off the screen's edge) */
+  .panel-left .cpu-avatar.cpu-boardside.cpu-mobile .cpu-chat { right: auto; left: calc(100% + 10px); width: max-content; max-width: min(220px, calc(100vw - 150px)); }
+  .panel-left .cpu-avatar.cpu-boardside.cpu-mobile .cpu-chat::after { right: auto; left: -6px; transform: translateY(-50%) rotate(135deg); }
+  .panel-right .cpu-avatar.cpu-boardside.cpu-mobile .cpu-chat { left: auto; right: calc(100% + 10px); width: max-content; max-width: min(220px, calc(100vw - 150px)); }
+  .panel-right .cpu-avatar.cpu-boardside.cpu-mobile .cpu-chat::after { left: auto; right: -6px; transform: translateY(-50%) rotate(-45deg); }
 
   .panel-right .cpu-avatar.cpu-boardside .cpu-chat::after {
     left: -6px;
@@ -976,6 +994,65 @@
     66%, 100% { left: 3px; top: 2px; }
   }
 
+  /* ---- Robot upgrades: poke reactions, eye tracking, talking mouth ---- */
+  .cpu-face { cursor: pointer; transition: rotate 0.45s cubic-bezier(.3,1.6,.5,1); -webkit-tap-highlight-color: transparent; }
+  .cpu-face.poke-bounce { animation: cpu-poke-squash 0.42s cubic-bezier(.3,1.5,.5,1); }
+  .cpu-face.flipped { rotate: 180deg; }
+  .cpu-face.poke-bounce.glitchy { animation: cpu-poke-squash 0.42s cubic-bezier(.3,1.5,.5,1), cpu-glitch 0.22s steps(1, end) infinite; }
+  .cpu-face.tracking .cpu-eye::after {
+    animation: none !important;
+    translate: var(--lx, 0px) var(--ly, 0px);
+    transition: translate 90ms ease-out;
+  }
+  .cpu-face.poked .cpu-eye { scale: 1.2 0.22; }
+  .cpu-face.poked .cpu-brow:first-child { rotate: 20deg; translate: 0 2px; }
+  .cpu-face.poked .cpu-brow:last-child { rotate: -20deg; translate: 0 2px; }
+  .cpu-face.poked .cpu-mouth { scale: 0.45 1.5; }
+  .cpu-face.talking .cpu-mouth { animation: cpu-talk 0.18s steps(1, end) infinite !important; }
+  .cpu-face.dizzy .cpu-eye::after { animation: cpu-dizzy 0.36s steps(1, end) infinite !important; translate: 0 0; }
+  .cpu-face.dizzy .cpu-core { animation: cpu-wobble 0.5s ease-in-out infinite; }
+  .cpu-face.glitchy { animation: cpu-glitch 0.22s steps(1, end) infinite; }
+  .cpu-face.glitchy .cpu-core { filter: drop-shadow(2px 0 rgba(255, 70, 120, 0.85)) drop-shadow(-2px 0 rgba(70, 200, 255, 0.85)); }
+  .cpu-face.glitchy::after {
+    opacity: 0.35;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,0.18) 0 1px, transparent 1px 3px);
+    animation: cpu-glitch-lines 0.3s steps(3, end) infinite;
+  }
+
+  @keyframes cpu-poke-squash {
+    0% { scale: 1 1; }
+    22% { scale: 1.12 0.84; }
+    48% { scale: 0.94 1.07; }
+    72% { scale: 1.03 0.97; }
+    100% { scale: 1 1; }
+  }
+  @keyframes cpu-talk {
+    0% { scale: 0.7 1.9; }
+    33% { scale: 0.9 0.8; }
+    66% { scale: 0.6 1.4; }
+  }
+  @keyframes cpu-dizzy {
+    0% { left: 1px; top: 1px; }
+    25% { left: 5px; top: 1px; }
+    50% { left: 5px; top: 5px; }
+    75% { left: 1px; top: 5px; }
+  }
+  @keyframes cpu-wobble {
+    0%, 100% { rotate: -6deg; }
+    50% { rotate: 6deg; }
+  }
+  @keyframes cpu-glitch {
+    0% { translate: 0 0; filter: none; }
+    25% { translate: -3px 1px; filter: hue-rotate(70deg); }
+    50% { translate: 2px -1px; filter: none; }
+    75% { translate: 1px 2px; filter: hue-rotate(-60deg) brightness(1.3); }
+  }
+  @keyframes cpu-glitch-lines {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(3px); }
+  }
+
   #board-wrap {
     flex: 1;
     min-height: 0;
@@ -1036,6 +1113,27 @@
     filter: var(--board-effect-overlay-2-filter);
     mix-blend-mode: var(--board-effect-overlay-2-blend);
   }
+
+  /* the textured boards' surface (BoardArt), under the squares */
+  #board-art {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    width: calc(100% - 16px);
+    height: calc(100% - 16px);
+    border-radius: 3px;
+    z-index: 0;
+    pointer-events: none;
+    display: none;
+  }
+  #board.has-art #board-art { display: block; }
+  #board.has-fx #board-art { display: block; z-index: 1; border-radius: 10px; }   /* the original boards' detail and movement, over the squares, under the pieces */
+  #board.has-art {
+    background: var(--board-art-frame, var(--board-frame-bg));
+    box-shadow: 0 0 28px var(--board-frame-glow), inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -2px 4px rgba(0, 0, 0, 0.35);
+  }
+  #board.has-art .cell-file-label,
+  #board.has-art .cell-rank-label { text-shadow: none; opacity: 0.95; }
 
   .cell {
     position: relative;
@@ -1372,21 +1470,21 @@
 
   .cell.last-from {
     box-shadow:
-      inset 0 0 0 999px rgba(118, 214, 170, 0.36),
-      inset 0 0 0 2px rgba(150, 244, 202, 0.58);
+      inset 0 0 0 999px var(--hl-from, rgba(118, 214, 170, 0.36)),
+      inset 0 0 0 2px var(--hl-from-ring, rgba(150, 244, 202, 0.58));
   }
 
   .cell.last-to {
     box-shadow:
-      inset 0 0 0 999px rgba(126, 255, 209, 0.42),
-      inset 0 0 0 2px rgba(170, 255, 226, 0.62);
+      inset 0 0 0 999px var(--hl-to, rgba(126, 255, 209, 0.42)),
+      inset 0 0 0 2px var(--hl-to-ring, rgba(170, 255, 226, 0.62));
   }
 
   .cell.selected::after {
     content: '';
     position: absolute;
     inset: 8%;
-    border: 3px solid #7effd1;
+    border: 3px solid var(--hl-select, #7effd1);
     border-radius: 12%;
     pointer-events: none;
   }
@@ -1396,8 +1494,8 @@
     width: 28%;
     height: 28%;
     border-radius: 50%;
-    background: rgba(126, 255, 209, 0.8);
-    box-shadow: 0 0 12px rgba(126, 255, 209, 0.8);
+    background: var(--hl-dot, rgba(126, 255, 209, 0.8));
+    box-shadow: var(--hl-dot-glow, 0 0 12px rgba(126, 255, 209, 0.8));
     position: absolute;
     pointer-events: none;
   }
@@ -1713,7 +1811,7 @@
     box-shadow: 0 0 0 2px rgba(126, 255, 209, 0.28) inset;
   }
 
-  /* Solo vs CPU is the main choice; the other modes sit quietly underneath */
+  /* Solo vs CPU is the main choice; the other modes stay small underneath */
   .mode-btn.mode-main {
     text-align: center;
     padding: 24px 18px 22px;
@@ -1930,18 +2028,18 @@
 
     #topbar-row1 {
       display: grid;
-      grid-template-columns: minmax(72px, 0.95fr) minmax(72px, 0.95fr) minmax(108px, 1.15fr) auto;
+      grid-template-columns: minmax(64px, 0.95fr) minmax(64px, 0.95fr) minmax(96px, 1.15fr) auto auto;
       grid-template-areas:
-        "menu reset score sound"
-        "difficulty difficulty boardtheme boardtheme";
+        "menu reset score display sound"
+        "difficulty difficulty boardtheme boardtheme boardtheme";
       gap: 5px 6px;
       align-items: center;
     }
 
     #topbar-row1.mobile-no-difficulty {
       grid-template-areas:
-        "menu reset score sound"
-        "boardtheme boardtheme boardtheme boardtheme";
+        "menu reset score display sound"
+        "boardtheme boardtheme boardtheme boardtheme boardtheme";
     }
 
     #menu-btn,
@@ -2025,39 +2123,337 @@
     #score { font-size: clamp(16px, 6.4vw, 22px); }
     #score .dash { margin: 0 3px; }
   }
+  /* ---- Lighter touch: solid title, normal-case controls, fewer boxes, softer glow ---- */
+  #mode-select h1 {
+    background: none;
+    -webkit-text-fill-color: #ecdcb8;
+    color: #ecdcb8;
+    font-weight: 800;
+    letter-spacing: 6px;
+  }
+  #menu-btn, #reset-btn, #difficulty-btn, #board-theme-btn, #share-btn { font-weight: 600; letter-spacing: 0.2px; }
+  .mode-btn, .mode-close-btn, .cpu-side-btn { font-weight: 700; letter-spacing: 0.3px; }
+  .mode-btn.mode-main { letter-spacing: 0.5px; }
+  #cpu-side-select h2 { letter-spacing: 0.5px; }
+
+  /* Solo button: flat colour, no gloss or glow */
+  .mode-btn.mode-main,
+  .mode-btn.mode-main.active {
+    background: #5fdcb0;
+    border: 0;
+    box-shadow: none;
+  }
+  .mode-btn.mode-main:hover { background: #74e4bc; filter: none; box-shadow: none; }
+
+  /* Move list: plain rows instead of a box per move */
+  #game-insights { border-width: 1px; box-shadow: none; }
+  #opening-name { border: 0; background: none; padding: 2px 4px; font-weight: 700; color: #a9c2e0; }
+  #moves-tape { gap: 1px; }
+  .move-chip { border-color: transparent; background: none; padding: 4px 6px; font-weight: 600; }
+  .move-chip .n { font-weight: 700; }
+  .move-chip.latest { border-color: transparent; background: rgba(111, 198, 182, 0.14); box-shadow: none; }
+
+  /* Robot: half the glow, no corner brackets */
+  .cpu-face { box-shadow: inset 0 0 0 1px var(--cpu-inset-glow), 0 0 5px var(--cpu-outer-glow); }
+  .panel.cpu-focus .cpu-face { box-shadow: inset 0 0 0 1px var(--cpu-inset-glow), 0 0 8px var(--cpu-outer-glow); }
+  .cpu-brow, .cpu-eye, .cpu-mouth { box-shadow: 0 0 3px var(--cpu-accent-glow); }
+  .cpu-face[data-emotion="focused"]::before { background: none; animation: none; }
+  .cpu-chat { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22); }
+  /* Opening label: plain text */
+  #opening-name { border-radius: 6px; white-space: normal; overflow: visible; line-height: 1.3; }
+  #opening-card {
+    flex: 0 0 auto;
+    padding: 8px 8px 9px;
+    border-radius: 8px;
+    background: rgba(16, 39, 71, 0.7);
+    color: #d6e4f5;
+    font-size: 11.5px;
+    line-height: 1.4;
+    font-weight: 500;
+    animation: opening-card-in 0.16s ease-out;
+  }
+  #opening-card p { margin-top: 6px; }
+  .opening-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+  .opening-pill {
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .opening-pill.in { background: rgba(111, 198, 182, 0.2); color: #bff0e4; }
+  .opening-pill.out { background: rgba(255, 196, 110, 0.22); color: #ffd99a; }
+  .opening-legend { margin-top: 5px; font-size: 10px; color: #8fa9c8; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .opening-legend .dot { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
+  .opening-legend .dot.in { background: rgba(111, 198, 182, 0.7); }
+  .opening-legend .dot.out { background: rgba(255, 196, 110, 0.8); margin-left: 4px; }
+  @keyframes opening-card-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+
+  /* ---- Display modes (2026-12-15): Dark (default), Light, Immersive ---- */
+  #display-btn {
+    height: 40px; min-height: 40px; width: 40px; min-width: 40px; padding: 0; flex: 0 0 auto;
+    border-radius: 10px; border: 2px solid #2a5a8c; background: #1a3a5c; color: #e8f1ff; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; grid-area: display;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+  }
+  #display-btn:hover { border-color: #4a7fb8; }
+  .dm-icon { width: 19px; height: 19px; display: none; fill: currentColor; }
+  .dm-light path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  html[data-mode="dark"] .dm-dark, html:not([data-mode]) .dm-dark, html[data-mode="light"] .dm-light, html[data-mode="immersive"] .dm-immersive { display: block; }
+  html[data-mode="dark"] #display-btn { color: #c9dcff; }
+  html[data-mode="immersive"] #display-btn { color: #ffe9a8; }
+  #scene { display: none; }
+  @media (max-width: 700px) {
+    #display-btn { height: 32px; min-height: 32px; width: 36px; min-width: 36px; border-radius: 9px; justify-self: end; }
+    .dm-icon { width: 16px; height: 16px; }
+  }
+
+  /* Light: a bright, airy page; the boards themselves don't change */
+  html[data-mode="light"], html[data-mode="light"] body { background: #e8edf4; color: #14233a; }
+  html[data-mode="light"] body { background: linear-gradient(180deg, #f1f4f9 0%, #e3e9f1 100%); }
+  html[data-mode="light"] #topbar { background: rgba(255, 255, 255, 0.92); border-bottom: 1px solid #d3dbe6; box-shadow: 0 1px 8px rgba(30, 50, 80, 0.06); }
+  html[data-mode="light"] #score .wht { color: #8a6626; }
+  html[data-mode="light"] #score .blk { color: #2f5682; }
+  html[data-mode="light"] #score .dash { color: #a8b6c8; }
+  html[data-mode="light"] #difficulty-btn,
+  html[data-mode="light"] #board-theme-btn {
+    background-color: #f5f7fb; color: #14233a; border-color: #c9d4e2;
+    background-image: linear-gradient(45deg, transparent 50%, #4d6d96 50%), linear-gradient(135deg, #4d6d96 50%, transparent 50%);
+  }
+  html[data-mode="light"] #difficulty-btn option, html[data-mode="light"] #board-theme-btn option { background: #fff; color: #14233a; }
+  html[data-mode="light"] #sound-btn, html[data-mode="light"] #display-btn { background: #f5f7fb; color: #b07a10; border-color: #c9d4e2; }
+  html[data-mode="light"] #sound-btn { color: #14233a; }
+  html[data-mode="light"] #menu-btn { background: #edf3fc; color: #24589a; border-color: #bccde6; }
+  html[data-mode="light"] #reset-btn { background: #fcefed; color: #b2392c; border-color: #ecc4bf; }
+  html[data-mode="light"] #share-btn { background: #e8f7f0; color: #17704e; border-color: #a9dcc5; }
+  html[data-mode="light"] #game-insights { background: rgba(255, 255, 255, 0.94); border-color: #d3dbe6; box-shadow: 0 6px 20px rgba(30, 50, 80, 0.08); }
+  html[data-mode="light"] #opening-name { color: #3d5d86; }
+  html[data-mode="light"] .move-chip { color: #22344d; }
+  html[data-mode="light"] .move-chip .n { color: #8496ad; }
+  html[data-mode="light"] .move-chip .w { color: #7a5718; }
+  html[data-mode="light"] .move-chip .b { color: #2b5584; }
+  html[data-mode="light"] .move-chip .move-notation { text-decoration-color: rgba(60, 90, 130, 0.3); }
+  html[data-mode="light"] .move-chip.latest { background: rgba(32, 150, 128, 0.12); }
+  html[data-mode="light"] .moves-empty { color: #7e90a8; }
+  html[data-mode="light"] #move-explainer { background: #ffffff; color: #1c2e46; border-color: rgba(32, 150, 128, 0.55); box-shadow: 0 10px 24px rgba(30, 50, 80, 0.14); }
+  html[data-mode="light"] #opening-card { background: #eef3f9; color: #22344d; }
+  html[data-mode="light"] .opening-pill.in { background: rgba(32, 150, 128, 0.14); color: #17695a; }
+  html[data-mode="light"] .opening-pill.out { background: rgba(214, 140, 30, 0.16); color: #8a560c; }
+  html[data-mode="light"] .opening-legend { color: #7e90a8; }
+  html[data-mode="light"] .panel-left .panel-label { color: #2f5f96; }
+  html[data-mode="light"] .panel-right .panel-label { color: #8a6626; }
+  html[data-mode="light"] #board { box-shadow: 0 18px 44px rgba(30, 50, 80, 0.22), 0 0 22px var(--board-frame-glow); }
+  html[data-mode="light"] #announce { background: rgba(255, 255, 255, 0.97); border-color: #c9d4e2; color: #14233a; box-shadow: 0 8px 22px rgba(30, 50, 80, 0.14); }
+  html[data-mode="light"] .overlay { background: rgba(232, 237, 244, 0.93); }
+  html[data-mode="light"] #mode-select h1 { color: #7a5a20; -webkit-text-fill-color: #7a5a20; }
+  html[data-mode="light"] .mode-btn { background: #ffffff; color: #1c2e46; border-color: #c9d4e2; }
+  html[data-mode="light"] .mode-btn.mode-main, html[data-mode="light"] .mode-btn.mode-main.active { background: #5fdcb0; color: #0d3a2b; }
+  html[data-mode="light"] .mode-btn.mode-alt { background: rgba(255, 255, 255, 0.7); color: #34557c; border-color: #d0d9e5; }
+  html[data-mode="light"] .mode-btn.mode-alt:hover { background: #ffffff; color: #14233a; border-color: #a9bcd5; }
+  html[data-mode="light"] .mode-sub, html[data-mode="light"] .mode-btn.mode-alt .mode-sub { color: #6a809c; }
+  html[data-mode="light"] .mode-btn.mode-main .mode-sub { color: #0d4a37; }
+  html[data-mode="light"] .mode-close-btn { color: #4d6d96; border-color: #c9d4e2; }
+  html[data-mode="light"] #active-challenges { background: #ffffff; border-color: #c9d4e2; }
+  html[data-mode="light"] .active-link-btn { background: #f5f7fb; color: #1c2e46; border-color: #c9d4e2; }
+  html[data-mode="light"] .ready-btn { background: #ffffff; }
+  html[data-mode="light"] .ready-btn.p1 { color: #7a5a20; border-color: #d9bf86; }
+  html[data-mode="light"] .ready-btn.p2 { color: #2b5584; border-color: #93b5da; }
+  html[data-mode="light"] .cpu-side-btn.white { background: #fbf4e2; color: #6b4f16; border-color: #dcc28a; }
+  html[data-mode="light"] .cpu-side-btn.black { background: #e7eef8; color: #1f4068; border-color: #9cb9db; }
+  html[data-mode="light"] #async-turn-card, html[data-mode="light"] #round-end-card, html[data-mode="light"] #match-end { background: #ffffff; border-color: #c9d4e2; box-shadow: 0 16px 40px rgba(30, 50, 80, 0.16); }
+  html[data-mode="light"] #async-turn-sub, html[data-mode="light"] #round-end-sub { color: #4d6788; }
+  html[data-mode="light"] .async-turn-btn, html[data-mode="light"] #next-round-btn, html[data-mode="light"] #new-match-btn,
+  html[data-mode="light"] #mode-menu-btn, html[data-mode="light"] #challenge-link-btn { background: #edf3fc; color: #1c3a63; border-color: #b4c8e3; }
+
+  /* Immersive: the board's world fills the screen, softly out of focus; the board sits sharp and lifted above it,
+     and the controls are frosted glass so the scene shows through them */
+  html[data-mode="immersive"] { background: #000; }
+  html[data-mode="immersive"] body { background: transparent; }
+  html[data-mode="immersive"] #scene { display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: #000; }
+  #scene canvas {
+    position: absolute; left: 50%; top: 50%; width: max(100vw, 100vh); height: max(100vw, 100vh);
+    transform: translate(-50%, -50%) scale(1.05); filter: blur(2.5px) saturate(1.08) brightness(0.82);
+  }
+  #scene::after {   /* a pool of shade under the board and a vignette at the edges, so the board reads first */
+    content: ''; position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 46vmin 46vmin at 50% 54%, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0) 100%),
+      radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.5) 100%);
+  }
+  html[data-mode="immersive"] #board {
+    box-shadow: 0 34px 80px rgba(0, 0, 0, 0.62), 0 10px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.1), 0 0 34px var(--board-frame-glow);
+  }
+  html[data-mode="immersive"] #topbar {
+    background: rgba(6, 10, 20, 0.42); border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+  }
+  html[data-mode="immersive"] #difficulty-btn, html[data-mode="immersive"] #board-theme-btn,
+  html[data-mode="immersive"] #sound-btn, html[data-mode="immersive"] #display-btn, html[data-mode="immersive"] #menu-btn {
+    background-color: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.2); color: #fff;
+  }
+  html[data-mode="immersive"] #difficulty-btn, html[data-mode="immersive"] #board-theme-btn {
+    background-image: linear-gradient(45deg, transparent 50%, #fff 50%), linear-gradient(135deg, #fff 50%, transparent 50%);
+  }
+  html[data-mode="immersive"] #difficulty-btn option, html[data-mode="immersive"] #board-theme-btn option { background: #101826; color: #fff; }
+  html[data-mode="immersive"] #display-btn { color: #ffe9a8; }
+  html[data-mode="immersive"] #reset-btn { background: rgba(150, 40, 34, 0.3); border-color: rgba(255, 150, 140, 0.32); color: #ffc4bc; }
+  html[data-mode="immersive"] #score { text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); }
+  html[data-mode="immersive"] #game-insights {
+    background: rgba(6, 12, 24, 0.5); border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+  }
+  html[data-mode="immersive"] #opening-name { color: #e2ecfa; }
+  html[data-mode="immersive"] .move-chip .n { color: #a9bdd6; }
+  html[data-mode="immersive"] .move-chip.latest { background: rgba(255, 255, 255, 0.12); }
+  html[data-mode="immersive"] #opening-card { background: rgba(255, 255, 255, 0.08); }
+  html[data-mode="immersive"] .panel .your-turn, html[data-mode="immersive"] .panel-label { text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
+  html[data-mode="immersive"] #announce { background: rgba(6, 12, 24, 0.6); border-color: rgba(255, 255, 255, 0.18); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  html[data-mode="immersive"] .overlay { background: rgba(4, 8, 18, 0.55); -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); }
+  html[data-mode="immersive"] .mode-btn:not(.mode-main), html[data-mode="immersive"] #active-challenges,
+  html[data-mode="immersive"] #async-turn-card, html[data-mode="immersive"] #round-end-card, html[data-mode="immersive"] #match-end {
+    background: rgba(8, 16, 30, 0.55); border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  /* The robot: its own classic look in Dark; one light look in Light (2026-12-15: Jimmy wants a light and a dark robot,
+     not themed); only in Immersive does it take the board's colours (set by applyRobotTheme), as frosted glass */
+  html[data-mode="light"] .cpu-avatar, html[data-mode="light"] .cpu-avatar[data-difficulty] {
+    --cpu-shell-bg: #f6f9fc;
+    --cpu-shell-border: #c9d4e2;
+    --cpu-accent: #13896b;
+    --cpu-pupil: #f6f9fc;
+    --cpu-accent-glow: rgba(19, 137, 107, 0.2);
+    --cpu-grid: rgba(40, 70, 110, 0.04);
+    --cpu-inset-glow: rgba(255, 255, 255, 0.9);
+    --cpu-outer-glow: rgba(30, 50, 80, 0.1);
+    --cpu-chat-border: rgba(19, 137, 107, 0.35);
+    --cpu-chat-bg: rgba(255, 255, 255, 0.97);
+    --cpu-chat-text: #10705a;
+  }
+  html[data-mode="light"] .cpu-avatar[data-difficulty="MASTER"] { --cpu-accent: #c0601a; --cpu-accent-glow: rgba(192, 96, 26, 0.2); --cpu-chat-border: rgba(192, 96, 26, 0.35); --cpu-chat-text: #a1500f; }
+  html[data-mode="light"] .cpu-face { box-shadow: inset 0 0 0 1px var(--cpu-inset-glow), 0 6px 16px rgba(30, 50, 80, 0.12); }
+  html[data-mode="light"] .cpu-chat { box-shadow: 0 6px 16px rgba(30, 50, 80, 0.14); }
+  html[data-mode="light"] .panel-left .cpu-avatar.cpu-boardside .cpu-chat { border-color: var(--cpu-chat-border); }
+  html[data-mode="light"] .cpu-chat[data-tone="hype"] { color: var(--cpu-chat-text); border-color: var(--cpu-chat-border); }
+  html[data-mode="light"] .cpu-chat[data-tone="taunt"] { color: #8a5a00; border-color: rgba(190, 140, 40, 0.4); }
+  html[data-mode="light"] .cpu-chat[data-tone="sad"] { color: #50627a; border-color: rgba(80, 98, 122, 0.3); }
+
+  html[data-mode="immersive"][data-board] .cpu-avatar, html[data-mode="immersive"][data-board] .cpu-avatar[data-difficulty] {
+    --cpu-shell-bg: color-mix(in srgb, var(--rb-shell) 58%, transparent);
+    --cpu-shell-border: color-mix(in srgb, var(--rb-border) 80%, rgba(255, 255, 255, 0.3));
+    --cpu-accent: var(--rb-accent);
+    --cpu-pupil: var(--rb-pupil);
+    --cpu-accent-glow: color-mix(in srgb, var(--rb-accent) 55%, transparent);
+    --cpu-grid: color-mix(in srgb, var(--rb-accent) 6%, transparent);
+    --cpu-inset-glow: color-mix(in srgb, var(--rb-accent) 14%, transparent);
+    --cpu-outer-glow: color-mix(in srgb, var(--rb-border) 45%, transparent);
+    --cpu-chat-border: color-mix(in srgb, var(--rb-accent) 38%, transparent);
+    --cpu-chat-bg: color-mix(in srgb, var(--rb-shell) 62%, transparent);
+    --cpu-chat-text: var(--rb-accent);
+  }
+  html[data-mode="immersive"][data-board] .panel-left .cpu-avatar.cpu-boardside .cpu-chat { border-color: var(--cpu-chat-border); }
+  html[data-mode="immersive"] .cpu-face, html[data-mode="immersive"] .cpu-chat {
+    -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+  }
+  html[data-mode="immersive"] .cpu-face { box-shadow: inset 0 0 0 1px var(--cpu-inset-glow), 0 12px 30px rgba(0, 0, 0, 0.4), 0 0 8px var(--cpu-outer-glow); }
+  html[data-mode="immersive"][data-board] .cpu-chat[data-tone="hype"] { color: var(--rb-accent); border-color: color-mix(in srgb, var(--rb-accent) 50%, transparent); }
+  html[data-mode="immersive"][data-board] .cpu-chat[data-tone="taunt"] { color: color-mix(in srgb, var(--rb-accent) 45%, #ffe08f); border-color: color-mix(in srgb, var(--rb-accent) 30%, rgba(255, 224, 143, 0.4)); }
+  html[data-mode="immersive"][data-board] .cpu-chat[data-tone="sad"] { color: color-mix(in srgb, var(--rb-accent) 40%, #9cb6d8); border-color: color-mix(in srgb, var(--rb-accent) 25%, rgba(156, 182, 216, 0.38)); }
+  /* Immersive: every bit of chrome takes the board's colours too (same --rb-* set as the robot, from applyRobotTheme), 2026-12-15 */
+  html[data-mode="immersive"][data-board] {
+    --im-glass: color-mix(in srgb, var(--rb-shell) 55%, transparent);
+    --im-glass-solid: color-mix(in srgb, var(--rb-shell) 92%, #000);
+    --im-line: color-mix(in srgb, var(--rb-border) 70%, rgba(255, 255, 255, 0.18));
+    --im-accent: var(--rb-accent);
+    --im-text: color-mix(in srgb, var(--rb-accent) 22%, #ffffff);
+    --im-soft: color-mix(in srgb, var(--rb-accent) 55%, #c8c8c8);
+  }
+  html[data-mode="immersive"][data-board] #topbar { background: color-mix(in srgb, var(--rb-shell) 45%, transparent); border-bottom-color: var(--im-line); }
+  html[data-mode="immersive"][data-board] #difficulty-btn, html[data-mode="immersive"][data-board] #board-theme-btn,
+  html[data-mode="immersive"][data-board] #sound-btn, html[data-mode="immersive"][data-board] #display-btn, html[data-mode="immersive"][data-board] #menu-btn {
+    background-color: color-mix(in srgb, var(--rb-shell) 40%, rgba(255, 255, 255, 0.06)); border-color: var(--im-line); color: var(--im-text);
+  }
+  html[data-mode="immersive"][data-board] #display-btn { color: var(--im-accent); }
+  html[data-mode="immersive"][data-board] #difficulty-btn:focus-visible, html[data-mode="immersive"][data-board] #board-theme-btn:focus-visible { border-color: var(--im-accent); }
+  html[data-mode="immersive"][data-board] #difficulty-btn option, html[data-mode="immersive"][data-board] #board-theme-btn option { background: var(--im-glass-solid); color: #fff; }
+  html[data-mode="immersive"][data-board] #score { color: var(--im-text); }
+  html[data-mode="immersive"][data-board] #game-insights { background: var(--im-glass); border-color: var(--im-line); }
+  html[data-mode="immersive"][data-board] #opening-name { color: var(--im-text); }
+  html[data-mode="immersive"][data-board] #opening-card { background: color-mix(in srgb, var(--rb-accent) 8%, transparent); border-color: var(--im-line); }
+  html[data-mode="immersive"][data-board] .move-chip { border-color: transparent; }
+  html[data-mode="immersive"][data-board] .move-chip .n { color: var(--im-soft); }
+  html[data-mode="immersive"][data-board] .move-chip .w { color: #ffffff; }
+  html[data-mode="immersive"][data-board] .move-chip .b { color: var(--im-text); }
+  html[data-mode="immersive"][data-board] .move-chip.latest {
+    background: color-mix(in srgb, var(--rb-accent) 16%, transparent); border-color: color-mix(in srgb, var(--rb-accent) 55%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--rb-accent) 25%, transparent) inset;
+  }
+  html[data-mode="immersive"][data-board] .moves-empty { color: var(--im-soft); }
+  html[data-mode="immersive"][data-board] #move-explainer {
+    background: var(--im-glass-solid); border-color: color-mix(in srgb, var(--rb-accent) 60%, transparent); color: var(--im-text);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  }
+  html[data-mode="immersive"][data-board] .panel-label, html[data-mode="immersive"][data-board] .panel-left .panel-label,
+  html[data-mode="immersive"][data-board] .panel-right .panel-label, html[data-mode="immersive"][data-board] .panel .your-turn { color: var(--im-text); }
+  html[data-mode="immersive"][data-board] #announce { background: var(--im-glass); border-color: color-mix(in srgb, var(--rb-accent) 50%, transparent); color: var(--im-text); }
+  html[data-mode="immersive"][data-board] .overlay { background: color-mix(in srgb, var(--rb-shell) 50%, rgba(0, 0, 0, 0.3)); }
+  html[data-mode="immersive"][data-board] .mode-btn:not(.mode-main), html[data-mode="immersive"][data-board] #active-challenges,
+  html[data-mode="immersive"][data-board] #async-turn-card, html[data-mode="immersive"][data-board] #round-end-card, html[data-mode="immersive"][data-board] #match-end {
+    background: var(--im-glass); border-color: var(--im-line);
+  }
+  html[data-mode="immersive"][data-board] .mode-btn.mode-main, html[data-mode="immersive"][data-board] .mode-btn.mode-main.active {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--rb-accent) 88%, #fff) 0%, var(--rb-accent) 100%);
+    border-color: color-mix(in srgb, var(--rb-accent) 60%, #fff); color: color-mix(in srgb, var(--rb-shell) 70%, #000);
+    box-shadow: 0 10px 30px color-mix(in srgb, var(--rb-accent) 28%, transparent);
+  }
+  html[data-mode="immersive"][data-board] .mode-btn.mode-main:hover { background: color-mix(in srgb, var(--rb-accent) 92%, #fff); }
+  html[data-mode="immersive"][data-board] .mode-btn.mode-main .mode-sub { color: color-mix(in srgb, var(--rb-shell) 60%, #000); }
+  html[data-mode="immersive"][data-board] .mode-btn:not(.mode-main) { color: var(--im-text); }
+  html[data-mode="immersive"][data-board] .mode-btn:not(.mode-main) .mode-sub { color: var(--im-soft); }
+  html[data-mode="immersive"][data-board] .mode-close-btn { color: var(--im-soft); border-color: var(--im-line); }
+  html[data-mode="immersive"][data-board] .cpu-side-btn.white { background: color-mix(in srgb, var(--rb-accent) 22%, var(--im-glass)); border-color: color-mix(in srgb, var(--rb-accent) 70%, #fff); color: #fff; }
+  html[data-mode="immersive"][data-board] .cpu-side-btn.black { background: var(--im-glass-solid); border-color: var(--im-line); color: var(--im-text); }
+  @media (prefers-reduced-transparency: reduce) {
+    html[data-mode="immersive"] #topbar, html[data-mode="immersive"] #game-insights { background: rgba(6, 10, 20, 0.88); }
+  }
 </style>
 </head>
 <body>
 
 <div id="topbar">
   <div id="topbar-row1">
-    <button id="menu-btn" title="Open mode menu">MENU</button>
-    <button id="reset-btn" title="Reset game">RESET</button>
+    <button id="menu-btn" title="Open mode menu">Menu</button>
+    <button id="reset-btn" title="Reset game">Reset</button>
     <div id="score"><span class="wht" id="score-wht">0</span><span class="dash">—</span><span class="blk" id="score-blk">0</span></div>
     <select id="difficulty-btn" aria-label="Computer difficulty" title="Computer difficulty">
-      <option value="ROOKIE">CPU: EASY</option>
-      <option value="PRO" selected>CPU: MEDIUM</option>
-      <option value="MASTER">CPU: HARD</option>
+      <option value="ROOKIE" selected>CPU: Easy</option>
+      <option value="PRO">CPU: Medium</option>
+      <option value="MASTER">CPU: Hard</option>
     </select>
     <select id="board-theme-btn" aria-label="Board theme" title="Board theme">
-      <option value="AURORA" selected>BOARD: AURORA</option>
-      <option value="NEBULA">BOARD: NEBULA</option>
-      <option value="SOLAR_WIND">BOARD: SOLAR WIND</option>
-      <option value="GLACIER">BOARD: GLACIER</option>
-      <option value="BLOOMING_GARDEN">BOARD: BLOOMING GARDEN</option>
-      <option value="VOLCANIC">BOARD: VOLCANIC</option>
-      <option value="DEEP_SEA">BOARD: DEEP SEA</option>
-      <option value="RAINBOW">BOARD: RAINBOW</option>
+      <option value="AURORA">Board: Aurora</option>
+      <option value="NEBULA">Board: Nebula</option>
+      <option value="SOLAR_WIND">Board: Solar Wind</option>
+      <option value="GLACIER">Board: Glacier</option>
+      <option value="BLOOMING_GARDEN">Board: Blooming Garden</option>
+      <option value="VOLCANIC">Board: Volcanic</option>
+      <option value="DEEP_SEA">Board: Deep Sea</option>
+      <option value="RAINBOW">Board: Rainbow</option>
+      <option value="CLASSIC_WOOD">Board: Classic Wood</option>
+      <option value="TOURNAMENT" selected>Board: Tournament</option>
+      <option value="NEON_GRID">Board: Neon Grid</option>
+      <option value="MARBLE">Board: Marble</option>
+      <option value="EBONY_IVORY">Board: Ebony &amp; Ivory</option>
     </select>
     <button id="share-btn" title="Share challenge link">SHARE</button>
-    <button id="sound-btn" title="Toggle sound">🔊</button>
+    <button id="display-btn" type="button" title="Display: Dark" aria-label="Display mode: Dark. Click for Light."><svg class="dm-icon dm-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg><svg class="dm-icon dm-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg><svg class="dm-icon dm-immersive" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l1.9 5.6c.3.9 1 1.6 1.9 1.9l5.6 1.9-5.6 1.9c-.9.3-1.6 1-1.9 1.9L12 21.6l-1.9-5.6c-.3-.9-1-1.6-1.9-1.9L2.6 12.2l5.6-1.9c.9-.3 1.6-1 1.9-1.9z"/><path d="M19 2.8l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z"/></svg></button>
+    <button id="sound-btn" type="button" title="Sound: on" aria-label="Sound on. Click to mute." aria-pressed="true">🔊</button>
   </div>
 </div>
 
 <div id="main">
   <div class="panel panel-left" id="panel-left">
     <div class="cpu-avatar">
-      <div class="cpu-chat hidden" id="cpu-chat-left" data-tone="hype">CPU ONLINE</div>
+      <div class="cpu-chat hidden" id="cpu-chat-left" data-tone="hype">READY WHEN YOU ARE.</div>
       <div class="cpu-face hidden" id="cpu-face-left" data-emotion="idle" aria-hidden="true">
         <div class="cpu-core">
           <div class="cpu-brows"><span class="cpu-brow"></span><span class="cpu-brow"></span></div>
@@ -2072,7 +2468,8 @@
   </div>
 
   <div id="game-insights" aria-label="Opening and move history">
-    <div id="opening-name">Opening: Ready</div>
+    <div id="opening-name"></div>
+    <div id="opening-card" class="hidden"></div>
     <div id="moves-tape"></div>
     <div id="move-explainer" aria-hidden="true"></div>
   </div>
@@ -2090,13 +2487,15 @@
     <div class="overlay" id="mode-select">
       <h1>CHESS</h1>
       <div class="mode-btns">
-        <button class="mode-btn mode-main" id="mode-cpu">SOLO VS CPU<span class="mode-sub">Play instantly vs computer</span></button>
+        <button class="mode-btn mode-main" id="mode-cpu">Solo vs CPU<span class="mode-sub">Play against the computer</span></button>
         <div class="mode-alt-row">
-          <button class="mode-btn mode-alt" id="mode-pass">PASS & PLAY<span class="mode-sub">Two players, one device</span></button>
-          <button class="mode-btn mode-alt" id="mode-link">CHALLENGE BY LINK<span class="mode-sub">Turns by text link</span></button>
+          <button class="mode-btn mode-alt" id="mode-pass">Pass &amp; Play<span class="mode-sub">Two players, one device</span></button>
+          <button class="mode-btn mode-alt" id="mode-link">Challenge by Link<span class="mode-sub">Send a link, take turns</span></button>
         </div>
-        <button class="mode-close-btn" id="mode-close-btn">BACK TO GAME</button>
+        <button class="mode-close-btn" id="mode-close-btn">Back to game</button>
       </div>
+      <a class="more-games" href="https://connect4game.com" target="_blank" rel="noopener">More games: <strong>Connect 4</strong> <span aria-hidden="true">→</span></a>
+      <p class="site-credits">Chess pieces by <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces" target="_blank" rel="noopener">Cburnett</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></p>
       <div id="active-challenges" class="hidden">
         <h3>Active Link Challenges</h3>
         <div id="active-challenge-list"></div>
@@ -2109,10 +2508,10 @@
     </div>
 
     <div class="overlay hidden" id="cpu-side-select">
-      <h2>CHOOSE YOUR SIDE</h2>
+      <h2>Choose your side</h2>
       <div id="cpu-side-actions">
-        <button class="cpu-side-btn white" id="cpu-side-white">PLAY AS WHITE</button>
-        <button class="cpu-side-btn black" id="cpu-side-black">PLAY AS BLACK</button>
+        <button class="cpu-side-btn white" id="cpu-side-white">Play as White</button>
+        <button class="cpu-side-btn black" id="cpu-side-black">Play as Black</button>
       </div>
     </div>
 
@@ -2148,7 +2547,7 @@
 
   <div class="panel panel-right" id="panel-right">
     <div class="cpu-avatar">
-      <div class="cpu-chat hidden" id="cpu-chat-right" data-tone="hype">CPU ONLINE</div>
+      <div class="cpu-chat hidden" id="cpu-chat-right" data-tone="hype">READY WHEN YOU ARE.</div>
       <div class="cpu-face hidden" id="cpu-face-right" data-emotion="idle" aria-hidden="true">
         <div class="cpu-core">
           <div class="cpu-brows"><span class="cpu-brow"></span><span class="cpu-brow"></span></div>
@@ -2322,7 +2721,7 @@ let fullmoveNumber = 1;
 let scores = { w: 0, b: 0 };
 let onePlayer = false;
 let humanSide = WHITE;
-let difficulty = 'PRO';
+let difficulty = 'ROOKIE';   // first visit: Easy, so a casual player's first game is winnable
 let selectedMode = 'cpu';
 let gameOver = false;
 let busy = false;
@@ -2353,7 +2752,7 @@ let cpuPlayerPattern = {
   knightHopStreak: 0
 };
 let insightsCacheKey = '';
-let insightsCacheOpening = 'Ready';
+let insightsCacheOpening = '';
 let insightsCacheNotes = [];
 let insightsHoverBound = false;
 
@@ -2387,7 +2786,7 @@ const BOARD_PALETTES = {
     fxLabelLight: 'rgba(222, 246, 255, 0.9)',
     fxLabelDark: 'rgba(238, 247, 255, 0.82)',
     fxPieceBlackFilter:
-      'drop-shadow(0 0 0.9px rgba(222, 246, 255, 0.92)) drop-shadow(0 0 3px rgba(106, 184, 255, 0.52)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.72))',
+      'drop-shadow(0.9px 0 0 rgba(222, 246, 255, 0.95)) drop-shadow(-0.9px 0 0 rgba(222, 246, 255, 0.95)) drop-shadow(0 0.9px 0 rgba(222, 246, 255, 0.95)) drop-shadow(0 -0.9px 0 rgba(222, 246, 255, 0.95)) drop-shadow(0 0 3px rgba(106, 184, 255, 0.52)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.72))',
     fxAccent1: 'rgba(108, 255, 173, 0.7)',
     fxAccent2: 'rgba(102, 156, 255, 0.66)',
     fxAccent3: 'rgba(192, 108, 255, 0.64)',
@@ -2411,7 +2810,7 @@ const BOARD_PALETTES = {
     fxLabelLight: 'rgba(238, 230, 255, 0.92)',
     fxLabelDark: 'rgba(218, 210, 255, 0.84)',
     fxPieceBlackFilter:
-      'drop-shadow(0 0 1px rgba(228, 213, 255, 0.9)) drop-shadow(0 0 4px rgba(126, 123, 255, 0.52)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.76))',
+      'drop-shadow(0.9px 0 0 rgba(228, 213, 255, 0.95)) drop-shadow(-0.9px 0 0 rgba(228, 213, 255, 0.95)) drop-shadow(0 0.9px 0 rgba(228, 213, 255, 0.95)) drop-shadow(0 -0.9px 0 rgba(228, 213, 255, 0.95)) drop-shadow(0 0 4px rgba(126, 123, 255, 0.52)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.76))',
     fxAccent1: 'rgba(117, 155, 255, 0.72)',
     fxAccent2: 'rgba(88, 234, 255, 0.54)',
     fxAccent3: 'rgba(208, 97, 255, 0.68)',
@@ -2435,7 +2834,7 @@ const BOARD_PALETTES = {
     fxLabelLight: 'rgba(255, 228, 196, 0.92)',
     fxLabelDark: 'rgba(255, 214, 162, 0.86)',
     fxPieceBlackFilter:
-      'drop-shadow(0 0 1px rgba(255, 222, 176, 0.86)) drop-shadow(0 0 4px rgba(255, 133, 51, 0.5)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.78))',
+      'drop-shadow(0.9px 0 0 rgba(255, 222, 176, 0.95)) drop-shadow(-0.9px 0 0 rgba(255, 222, 176, 0.95)) drop-shadow(0 0.9px 0 rgba(255, 222, 176, 0.95)) drop-shadow(0 -0.9px 0 rgba(255, 222, 176, 0.95)) drop-shadow(0 0 4px rgba(255, 133, 51, 0.5)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.78))',
     fxAccent1: 'rgba(255, 191, 87, 0.68)',
     fxAccent2: 'rgba(255, 120, 48, 0.64)',
     fxAccent3: 'rgba(255, 95, 61, 0.58)',
@@ -2448,12 +2847,19 @@ const BOARD_PALETTES = {
   },
   GLACIER_SILVER: {
     frameBg: '#d7e6f0',
-    frameBorder: '#edf6ff',
-    frameGlow: 'rgba(206, 232, 255, 0.44)',
+    frameBorder: '#eef9ff',
+    frameGlow: 'rgba(130, 205, 255, 0.55)',
     light: '#f1f8fd',
-    dark: '#8ea5bb',
-    labelLight: 'rgba(84, 116, 146, 0.78)',
-    labelDark: 'rgba(248, 252, 255, 0.88)',
+    dark: '#4f8cc4',
+    labelLight: 'rgba(52, 104, 158, 0.9)',
+    labelDark: 'rgba(240, 250, 255, 0.95)',
+    hlFrom: 'rgba(60, 190, 255, 0.24)',
+    hlFromRing: 'rgba(120, 215, 255, 0.55)',
+    hlTo: 'rgba(60, 190, 255, 0.34)',
+    hlToRing: 'rgba(150, 228, 255, 0.75)',
+    hlSelect: '#1aa9ff',
+    hlDot: 'rgba(16, 120, 200, 0.55)',
+    hlDotGlow: '0 0 0 1.5px rgba(255, 255, 255, 0.6)',
     fxLightSquare: 'linear-gradient(rgba(255, 255, 255, 0.66), rgba(224, 241, 255, 0.58)), rgba(230, 244, 252, 0.72)',
     fxDarkSquare: 'linear-gradient(rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)), rgba(116, 142, 168, 0.82)',
     fxLabelLight: 'rgba(92, 124, 154, 0.82)',
@@ -2483,7 +2889,7 @@ const BOARD_PALETTES = {
     fxLabelLight: 'rgba(48, 117, 108, 0.82)',
     fxLabelDark: 'rgba(244, 255, 250, 0.92)',
     fxPieceBlackFilter:
-      'drop-shadow(0 0 1px rgba(241, 255, 251, 0.92)) drop-shadow(0 0 5px rgba(135, 241, 211, 0.42)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.68))',
+      'drop-shadow(0.9px 0 0 rgba(241, 255, 251, 0.95)) drop-shadow(-0.9px 0 0 rgba(241, 255, 251, 0.95)) drop-shadow(0 0.9px 0 rgba(241, 255, 251, 0.95)) drop-shadow(0 -0.9px 0 rgba(241, 255, 251, 0.95)) drop-shadow(0 0 5px rgba(135, 241, 211, 0.42)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.68))',
     fxAccent1: 'rgba(255, 133, 193, 0.38)',
     fxAccent2: 'rgba(255, 226, 116, 0.34)',
     fxAccent3: 'rgba(161, 142, 255, 0.3)',
@@ -2502,12 +2908,12 @@ const BOARD_PALETTES = {
     dark: '#0b0718',
     labelLight: 'rgba(246, 241, 255, 0.92)',
     labelDark: 'rgba(224, 216, 255, 0.86)',
-    fxLightSquare: 'linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)), rgba(34, 23, 58, 0.44)',
-    fxDarkSquare: 'linear-gradient(rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.01)), rgba(7, 4, 16, 0.72)',
+    fxLightSquare: 'linear-gradient(rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.07)), rgba(34, 23, 58, 0.16)',
+    fxDarkSquare: 'linear-gradient(rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.01)), rgba(7, 4, 16, 0.8)',
     fxLabelLight: 'rgba(246, 241, 255, 0.94)',
     fxLabelDark: 'rgba(227, 219, 255, 0.86)',
     fxPieceBlackFilter:
-      'drop-shadow(0 0 1px rgba(245, 241, 255, 0.94)) drop-shadow(0 0 6px rgba(137, 194, 255, 0.42)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.76))',
+      'drop-shadow(0.9px 0 0 rgba(245, 241, 255, 0.95)) drop-shadow(-0.9px 0 0 rgba(245, 241, 255, 0.95)) drop-shadow(0 0.9px 0 rgba(245, 241, 255, 0.95)) drop-shadow(0 -0.9px 0 rgba(245, 241, 255, 0.95)) drop-shadow(0 0 6px rgba(137, 194, 255, 0.42)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.76))',
     fxAccent1: 'rgba(255, 72, 92, 0.64)',
     fxAccent2: 'rgba(255, 191, 56, 0.62)',
     fxAccent3: 'rgba(86, 244, 141, 0.56)',
@@ -2520,18 +2926,25 @@ const BOARD_PALETTES = {
   },
   VOLCANIC_OBSIDIAN: {
     frameBg: '#161010',
-    frameBorder: '#2f3539',
-    frameGlow: 'rgba(255, 111, 68, 0.24)',
-    light: '#211716',
-    dark: '#090606',
-    labelLight: 'rgba(255, 212, 198, 0.88)',
-    labelDark: 'rgba(255, 167, 140, 0.82)',
-    fxLightSquare: 'rgba(255, 221, 210, 0.032)',
-    fxDarkSquare: 'linear-gradient(rgba(255, 133, 92, 0.055), rgba(255, 74, 43, 0.018)), rgba(7, 4, 4, 0.9)',
+    frameBorder: '#1a1110',
+    frameGlow: 'rgba(255, 96, 40, 0.38)',
+    light: '#4a332b',
+    dark: '#100a0a',
+    labelLight: 'rgba(255, 220, 196, 0.92)',
+    labelDark: 'rgba(255, 168, 120, 0.9)',
+    hlFrom: 'rgba(255, 150, 60, 0.22)',
+    hlFromRing: 'rgba(255, 170, 90, 0.5)',
+    hlTo: 'rgba(255, 150, 60, 0.32)',
+    hlToRing: 'rgba(255, 196, 110, 0.72)',
+    hlSelect: '#ffb347',
+    hlDot: 'rgba(255, 176, 84, 0.9)',
+    hlDotGlow: '0 0 10px rgba(255, 110, 30, 0.85)',
+    fxLightSquare: 'linear-gradient(rgba(255, 196, 160, 0.1), rgba(255, 150, 110, 0.06)), rgba(255, 221, 210, 0.04)',
+    fxDarkSquare: 'linear-gradient(rgba(255, 133, 92, 0.04), rgba(255, 74, 43, 0.012)), rgba(6, 3, 3, 0.94)',
     fxLabelLight: 'rgba(255, 214, 198, 0.88)',
     fxLabelDark: 'rgba(255, 170, 140, 0.82)',
     fxPieceBlackFilter:
-      'drop-shadow(0 0 1px rgba(255, 199, 175, 0.78)) drop-shadow(0 0 4px rgba(255, 91, 46, 0.52)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.82))',
+      'drop-shadow(0.9px 0 0 rgba(255, 199, 175, 0.95)) drop-shadow(-0.9px 0 0 rgba(255, 199, 175, 0.95)) drop-shadow(0 0.9px 0 rgba(255, 199, 175, 0.95)) drop-shadow(0 -0.9px 0 rgba(255, 199, 175, 0.95)) drop-shadow(0 0 4px rgba(255, 91, 46, 0.52)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.82))',
     fxAccent1: 'rgba(255, 103, 52, 0.58)',
     fxAccent2: 'rgba(255, 145, 61, 0.5)',
     fxAccent3: 'rgba(206, 43, 24, 0.52)',
@@ -2542,20 +2955,113 @@ const BOARD_PALETTES = {
     fxBase4: '#0d0707',
     fxOverlayFilter: 'saturate(1.1) brightness(0.98)'
   },
+  WALNUT_MAPLE: {
+    frameBg: '#3a2416',
+    frameBorder: '#24150b',
+    frameGlow: 'rgba(0, 0, 0, 0.45)',
+    light: '#e2c18e',
+    dark: '#6a4529',
+    labelLight: 'rgba(92, 58, 30, 0.86)',
+    labelDark: 'rgba(244, 222, 184, 0.9)',
+    hlFrom: 'rgba(255, 206, 84, 0.3)',
+    hlFromRing: 'rgba(255, 214, 120, 0.45)',
+    hlTo: 'rgba(255, 206, 84, 0.42)',
+    hlToRing: 'rgba(255, 222, 140, 0.6)',
+    hlSelect: 'rgba(255, 184, 56, 0.95)',
+    hlDot: 'rgba(40, 22, 8, 0.5)',
+    hlDotGlow: '0 0 0 1.5px rgba(255, 232, 192, 0.45)'
+  },
+  TOURNAMENT_MAT: {
+    frameBg: '#2a3826',
+    frameBorder: '#1c2619',
+    frameGlow: 'rgba(0, 0, 0, 0.4)',
+    light: '#ebe6d2',
+    dark: '#76915c',
+    labelLight: 'rgba(96, 124, 74, 0.95)',
+    labelDark: 'rgba(240, 236, 218, 0.95)',
+    hlFrom: 'rgba(240, 220, 70, 0.34)',
+    hlFromRing: 'rgba(0, 0, 0, 0)',
+    hlTo: 'rgba(240, 220, 70, 0.48)',
+    hlToRing: 'rgba(0, 0, 0, 0)',
+    hlSelect: 'rgba(255, 255, 255, 0.92)',
+    hlDot: 'rgba(30, 40, 22, 0.34)',
+    hlDotGlow: '0 0 0 1.5px rgba(255, 255, 240, 0.3)'
+  },
+  CARRARA_NERO: {
+    frameBg: '#2a2a2c',
+    frameBorder: '#18181a',
+    frameGlow: 'rgba(0, 0, 0, 0.45)',
+    light: '#eeebe6',
+    dark: '#232427',
+    labelLight: 'rgba(96, 96, 104, 0.9)',
+    labelDark: 'rgba(236, 232, 222, 0.9)',
+    fxPieceBlackFilter:
+      'drop-shadow(0.9px 0 0 rgba(236, 230, 218, 0.9)) drop-shadow(-0.9px 0 0 rgba(236, 230, 218, 0.9)) drop-shadow(0 0.9px 0 rgba(236, 230, 218, 0.9)) drop-shadow(0 -0.9px 0 rgba(236, 230, 218, 0.9)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6))',
+    hlFrom: 'rgba(214, 172, 82, 0.26)',
+    hlFromRing: 'rgba(214, 172, 82, 0.55)',
+    hlTo: 'rgba(214, 172, 82, 0.38)',
+    hlToRing: 'rgba(232, 196, 110, 0.85)',
+    hlSelect: '#d9af55',
+    hlDot: 'rgba(160, 122, 44, 0.65)',
+    hlDotGlow: '0 0 0 1.5px rgba(255, 248, 230, 0.55)'
+  },
+  EBONY_IVORY: {
+    frameBg: '#1d1512',
+    frameBorder: '#0e0a09',
+    frameGlow: 'rgba(0, 0, 0, 0.5)',
+    light: '#f3e9d2',
+    dark: '#1e1714',
+    labelLight: 'rgba(120, 92, 54, 0.9)',
+    labelDark: 'rgba(243, 228, 196, 0.88)',
+    fxPieceBlackFilter:
+      'drop-shadow(0.9px 0 0 rgba(243, 232, 208, 0.9)) drop-shadow(-0.9px 0 0 rgba(243, 232, 208, 0.9)) drop-shadow(0 0.9px 0 rgba(243, 232, 208, 0.9)) drop-shadow(0 -0.9px 0 rgba(243, 232, 208, 0.9)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6))',
+    hlFrom: 'rgba(222, 184, 92, 0.26)',
+    hlFromRing: 'rgba(222, 184, 92, 0.55)',
+    hlTo: 'rgba(222, 184, 92, 0.38)',
+    hlToRing: 'rgba(240, 206, 120, 0.85)',
+    hlSelect: '#e2bb5e',
+    hlDot: 'rgba(150, 112, 40, 0.7)',
+    hlDotGlow: '0 0 0 1.5px rgba(255, 244, 220, 0.55)'
+  },
+  NEON_SYNTH: {
+    frameBg: '#0a0618',
+    frameBorder: '#2a0f44',
+    frameGlow: 'rgba(255, 64, 180, 0.42)',
+    light: '#1a1238',
+    dark: '#08061a',
+    labelLight: 'rgba(255, 150, 215, 0.92)',
+    labelDark: 'rgba(120, 236, 255, 0.88)',
+    fxPieceBlackFilter:
+      'drop-shadow(1px 0 0 #c4f8ff) drop-shadow(-1px 0 0 #c4f8ff) drop-shadow(0 1px 0 #c4f8ff) drop-shadow(0 -1px 0 #c4f8ff) drop-shadow(0 0 6px rgba(60, 220, 255, 0.8))',
+    hlFrom: 'rgba(255, 70, 180, 0.22)',
+    hlFromRing: 'rgba(255, 110, 200, 0.55)',
+    hlTo: 'rgba(255, 70, 180, 0.32)',
+    hlToRing: 'rgba(255, 140, 215, 0.75)',
+    hlSelect: '#6ff0ff',
+    hlDot: 'rgba(110, 240, 255, 0.85)',
+    hlDotGlow: '0 0 12px rgba(60, 220, 255, 0.9)'
+  },
   ABYSSAL_BLOOM: {
-    frameBg: '#071c2a',
-    frameBorder: '#134255',
-    frameGlow: 'rgba(69, 183, 195, 0.3)',
+    frameBg: '#04121f',
+    frameBorder: '#0a2537',
+    frameGlow: 'rgba(40, 160, 200, 0.3)',
     light: '#0d2a39',
     dark: '#031019',
-    labelLight: 'rgba(203, 248, 255, 0.88)',
-    labelDark: 'rgba(168, 228, 236, 0.82)',
+    labelLight: 'rgba(160, 222, 240, 0.88)',
+    labelDark: 'rgba(120, 190, 220, 0.85)',
+    hlFrom: 'rgba(63, 240, 216, 0.14)',
+    hlFromRing: 'rgba(63, 240, 216, 0.42)',
+    hlTo: 'rgba(63, 240, 216, 0.24)',
+    hlToRing: 'rgba(63, 240, 216, 0.7)',
+    hlSelect: '#3ff0d8',
+    hlDot: 'rgba(63, 240, 216, 0.8)',
+    hlDotGlow: '0 0 10px rgba(63, 240, 216, 0.8)',
     fxLightSquare: 'rgba(226, 255, 255, 0.04)',
     fxDarkSquare: 'linear-gradient(rgba(114, 238, 228, 0.028), rgba(114, 238, 228, 0.01)), rgba(2, 14, 22, 0.88)',
     fxLabelLight: 'rgba(206, 248, 255, 0.9)',
     fxLabelDark: 'rgba(174, 232, 239, 0.84)',
     fxPieceBlackFilter:
-      'drop-shadow(0 0 1px rgba(198, 249, 255, 0.82)) drop-shadow(0 0 4px rgba(71, 214, 205, 0.4)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8))',
+      'drop-shadow(0.9px 0 0 rgba(198, 249, 255, 0.95)) drop-shadow(-0.9px 0 0 rgba(198, 249, 255, 0.95)) drop-shadow(0 0.9px 0 rgba(198, 249, 255, 0.95)) drop-shadow(0 -0.9px 0 rgba(198, 249, 255, 0.95)) drop-shadow(0 0 4px rgba(71, 214, 205, 0.4)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8))',
     fxAccent1: 'rgba(61, 233, 210, 0.46)',
     fxAccent2: 'rgba(102, 207, 255, 0.3)',
     fxAccent3: 'rgba(86, 255, 232, 0.4)',
@@ -2568,6 +3074,25 @@ const BOARD_PALETTES = {
   }
 };
 const BOARD_EFFECTS = {
+  SURFACE: {   // a textured board painted on the canvas under the squares (BoardArt); the squares stay see-through
+    dataEffect: 'SURFACE',
+    lightBg: 'transparent',
+    darkBg: 'transparent',
+    labelLight: 'var(--board-label-light)',
+    labelDark: 'var(--board-label-dark)',
+    overlay: 'none',
+    overlayOpacity: '0',
+    overlaySize: '100% 100%',
+    overlayFilter: 'none',
+    overlayAnimation: 'none',
+    overlay2: 'none',
+    overlay2Opacity: '0',
+    overlay2Size: '100% 100%',
+    overlay2Filter: 'none',
+    overlay2Animation: 'none',
+    overlay2Blend: 'normal',
+    blackPieceFilter: 'var(--board-fx-piece-black-filter)'
+  },
   NONE: {
     dataEffect: 'NONE',
     lightBg: 'var(--board-light)',
@@ -2603,7 +3128,7 @@ const BOARD_EFFECTS = {
     overlayOpacity: '1',
     overlaySize: '220% 220%',
     overlayFilter: 'var(--board-fx-overlay-filter)',
-    overlayAnimation: 'aurora-board-drift var(--board-fx-drift-duration) ease-in-out infinite alternate',
+    overlayAnimation: 'aurora-board-drift 120s ease-in-out infinite alternate',
     overlay2: 'none',
     overlay2Opacity: '0',
     overlay2Size: '100% 100%',
@@ -2759,95 +3284,1156 @@ const BOARD_EFFECTS = {
   }
 };
 const BOARD_THEMES = {
-  AURORA: { palette: 'POLAR_NIGHT', effect: 'ATMOSPHERIC_DRIFT' },
-  NEBULA: { palette: 'DEEP_SPACE', effect: 'ATMOSPHERIC_DRIFT' },
-  SOLAR_WIND: { palette: 'SOLAR_FLARE', effect: 'ATMOSPHERIC_DRIFT' },
-  GLACIER: { palette: 'GLACIER_SILVER', effect: 'GLACIAL_SHIMMER' },
-  BLOOMING_GARDEN: { palette: 'GARDEN_NOCTURNE', effect: 'GARDEN_MIST' },
-  VOLCANIC: { palette: 'VOLCANIC_OBSIDIAN', effect: 'LAVA_GLOW' },
-  DEEP_SEA: { palette: 'ABYSSAL_BLOOM', effect: 'TIDAL_BLOOM' },
-  RAINBOW: { palette: 'RAINBOW_PRISM', effect: 'RAINBOW_WASH' }
+  AURORA: { palette: 'POLAR_NIGHT', effect: 'ATMOSPHERIC_DRIFT', art: { kind: 'aurora', seed: 31 } },
+  NEBULA: { palette: 'DEEP_SPACE', effect: 'ATMOSPHERIC_DRIFT', art: { kind: 'nebula', seed: 47 } },
+  SOLAR_WIND: { palette: 'SOLAR_FLARE', effect: 'ATMOSPHERIC_DRIFT', art: { kind: 'wind', seed: 12 } },
+  GLACIER: { palette: 'GLACIER_SILVER', effect: 'SURFACE', art: { kind: 'ice', seed: 5 } },
+  BLOOMING_GARDEN: { palette: 'GARDEN_NOCTURNE', effect: 'GARDEN_MIST', art: { kind: 'petals', seed: 22 } },
+  VOLCANIC: { palette: 'VOLCANIC_OBSIDIAN', effect: 'SURFACE', art: { kind: 'lava', seed: 66 } },
+  DEEP_SEA: { palette: 'ABYSSAL_BLOOM', effect: 'SURFACE', art: { kind: 'abyss', seed: 19 } },
+  RAINBOW: { palette: 'RAINBOW_PRISM', effect: 'RAINBOW_WASH', art: { kind: 'prism', seed: 7 } },
+  CLASSIC_WOOD: { palette: 'WALNUT_MAPLE', effect: 'SURFACE', art: { kind: 'wood', seed: 1871, light: ['#f3ddb4', '#cf9f63'], dark: ['#8c5a36', '#341c0d'], frame: ['#5c361c', '#1e1008'] } },
+  TOURNAMENT: { palette: 'TOURNAMENT_MAT', effect: 'SURFACE', art: { kind: 'vinyl', seed: 64, light: '#ebe6d2', dark: '#76915c', frame: '#2a3826' } },
+  NEON_GRID: { palette: 'NEON_SYNTH', effect: 'SURFACE', art: { kind: 'neon', seed: 80, light: ['#2c1c62', '#22154e'], dark: ['#120c2c', '#0c0822'], top: '#ff4fb8', bottom: '#3fe6ff' } },
+  MARBLE: { palette: 'CARRARA_NERO', effect: 'SURFACE', art: { kind: 'marble', seed: 211 } },
+  EBONY_IVORY: { palette: 'EBONY_IVORY', effect: 'SURFACE', art: { kind: 'ivory', seed: 1802 } }
 };
-const CPU_TAUNT_START_MS = 7000;
-const CPU_TAUNT_STAGE_TWO_MS = 15000;
-const CPU_TAUNT_STAGE_THREE_MS = 25000;
-const CPU_TAUNT_REPEAT_MS = 9800;
-const CPU_CHAT_DURATION_MS = 4700;
+// ---- Board art (2026-12-15) ----
+// The textured boards (Classic Wood, Tournament, Neon Grid) are painted on a canvas under the squares, which are left
+// see-through for them. Each surface is drawn from seeded noise, once per size, so it looks the same on every visit.
+// Neon Grid also moves: light pulses run along its grid lines.
+const BoardArt = (() => {
+  let cv = null, ctx = null, spec = null, surf = null, raf = 0, lastFrame = 0, ro = null, resizeTimer = 0, st = {};
+  const made = new Map();   // finished surfaces and frames, so switching back to a board is instant
+  function cached(id, make) {
+    if (!made.has(id)) { made.set(id, make()); if (made.size > 14) made.delete(made.keys().next().value); }
+    return made.get(id);
+  }
+  const reduceMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  function rng(seed) {
+    return () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function noise2(seed) {
+    const R = rng(seed), P = new Uint16Array(512), V = new Float32Array(256);
+    for (let i = 0; i < 256; i++) { P[i] = i; V[i] = R(); }
+    for (let i = 255; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = P[i]; P[i] = P[j]; P[j] = t; }
+    for (let i = 0; i < 256; i++) P[i + 256] = P[i];
+    return (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, X = xi & 255, Y = yi & 255;
+      const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      const a = V[P[P[X] + Y]], b = V[P[P[X + 1] + Y]], c = V[P[P[X] + Y + 1]], d = V[P[P[X + 1] + Y + 1]];
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+    };
+  }
+  function fbm(n, x, y, oct) {
+    let s = 0, a = 0.5, f = 1, t = 0;
+    for (let i = 0; i < oct; i++) { s += a * n(x * f, y * f); t += a; a *= 0.5; f *= 2.03; }
+    return s / t;
+  }
+  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h || w; return c; };
+
+  // One piece of wood: growth rings bent by slow noise, long fibres along the grain, pores and a gentle mottle.
+  // gx runs across the grain, gy along it, both in "512-px board" units so the grain looks the same at any resolution.
+  function woodTone(N, gx, gy, ring, pores) {
+    const warp = fbm(N.a, gx * 0.011, gy * 0.0022, 4) * 10;
+    const rv = gx * 0.05 * ring + warp, fr = rv - Math.floor(rv);
+    const edge = fr < 0.86 ? 0 : fr < 0.96 ? (fr - 0.86) / 0.1 : 1 - (fr - 0.96) / 0.04;
+    const late = 0.5 * fr * fr * fr + 0.5 * edge * edge;                // latewood darkens through the year to a crisp line, then the next ring starts
+    const fibre = fbm(N.b, gx * 0.8, gy * 0.011, 2) - 0.5;              // long streaks along the grain
+    const fine = N.b(gx * 3.1 + 57, gy * 0.045) - 0.5;                  // the fine fibres
+    const mottle = fbm(N.c, gx * 0.006, gy * 0.004, 2) - 0.5;
+    let t = 0.18 + 0.62 * late + 0.42 * fibre + 0.22 * fine + 0.3 * mottle;
+    if (pores && N.c(gx * 1.7, gy * 0.22) > 0.83) t += 0.22 * pores;  // open pores: short dark dashes along the grain
+    return Math.max(0, Math.min(1, t));
+  }
+  function woodNoise(seed) { return { a: noise2(seed), b: noise2(seed + 7), c: noise2(seed + 13) }; }
+
+  // Classic Wood: maple and walnut squares, each cut from a different part of the plank, with inlay seams and a varnished finish.
+  function woodSurface(N, o) {
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, q = N / 8, k = 512 / N;
+    const W = woodNoise(o.seed), R = rng(o.seed + 99), sq = [];
+    for (let i = 0; i < 64; i++) sq.push({ ox: R() * 4000, oy: R() * 4000, ring: 0.75 + R() * 0.7, tone: (R() - 0.5) * 0.09, tilt: (R() - 0.5) * 0.06 });
+    const L = o.light.map(hex), D = o.dark.map(hex);
+    for (let y = 0; y < N; y++) {
+      const r = Math.min(7, Math.floor(y / q));
+      for (let x = 0; x < N; x++) {
+        const cc = Math.min(7, Math.floor(x / q)), s = sq[r * 8 + cc], light = (r + cc) % 2 === 0, P = light ? L : D;
+        const gy = (y - r * q) * k + s.oy, gx = (x - cc * q) * k + s.ox + gy * s.tilt;
+        const t = woodTone(W, gx, gy, s.ring, light ? 0.35 : 1), m = 1 + s.tone, i = (y * N + x) * 4;
+        d[i] = (P[0][0] + (P[1][0] - P[0][0]) * t) * m;
+        d[i + 1] = (P[0][1] + (P[1][1] - P[0][1]) * t) * m;
+        d[i + 2] = (P[0][2] + (P[1][2] - P[0][2]) * t) * m;
+        d[i + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    const s = N / 512;
+    // each square catches the light a little differently, as real inlaid squares do
+    for (let i = 0; i < 64; i++) {
+      const r = Math.floor(i / 8), cc = i % 8, a = R() * Math.PI, k2 = 0.03 + R() * 0.05, x0 = cc * q, y0 = r * q;
+      const gr = g.createLinearGradient(x0 + q / 2 - Math.cos(a) * q / 2, y0 + q / 2 - Math.sin(a) * q / 2, x0 + q / 2 + Math.cos(a) * q / 2, y0 + q / 2 + Math.sin(a) * q / 2);
+      gr.addColorStop(0, 'rgba(255, 244, 224, 0)'); gr.addColorStop(0.5, `rgba(255, 244, 224, ${k2})`); gr.addColorStop(1, 'rgba(255, 244, 224, 0)');
+      g.fillStyle = gr; g.fillRect(x0, y0, q + 1, q + 1);
+    }
+    // inlay seams: a thin dark gap with a catch of light on the far side
+    for (let i = 1; i < 8; i++) {
+      const p = Math.round(i * q);
+      g.fillStyle = 'rgba(28, 15, 6, 0.5)'; g.fillRect(p - s * 0.6, 0, s * 1.2, N); g.fillRect(0, p - s * 0.6, N, s * 1.2);
+      g.fillStyle = 'rgba(255, 236, 205, 0.13)'; g.fillRect(p + s * 0.6, 0, s * 0.8, N); g.fillRect(0, p + s * 0.6, N, s * 0.8);
+    }
+    finish(g, N, 0.11, 0.2);
+    return c;
+  }
+  // varnish: light falling from the top left, a soft sheen and darker edges
+  function finish(g, N, sheen, vignette) {
+    let gr = g.createLinearGradient(0, 0, N, N);
+    gr.addColorStop(0, `rgba(255, 246, 226, ${sheen})`); gr.addColorStop(0.5, 'rgba(255, 246, 226, 0)'); gr.addColorStop(1, `rgba(0, 0, 0, ${sheen})`);
+    g.fillStyle = gr; g.fillRect(0, 0, N, N);
+    gr = g.createRadialGradient(N * 0.3, N * 0.22, 0, N * 0.3, N * 0.22, N * 0.55);
+    gr.addColorStop(0, `rgba(255, 255, 255, ${sheen * 0.6})`); gr.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    g.fillStyle = gr; g.fillRect(0, 0, N, N);
+    gr = g.createRadialGradient(N / 2, N / 2, N * 0.42, N / 2, N / 2, N * 0.75);
+    gr.addColorStop(0, 'rgba(0, 0, 0, 0)'); gr.addColorStop(1, `rgba(0, 0, 0, ${vignette})`);
+    g.fillStyle = gr; g.fillRect(0, 0, N, N);
+  }
+  // the frame round Classic Wood: darker walnut, its grain running round the board
+  function woodFrame(N, o, band) {
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, k = 512 / N, W = woodNoise(o.seed + 41), P = o.frame.map(hex);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (x > band && y > band && x < N - 1 - band && y < N - 1 - band) { x = N - 2 - band; continue; }   // (only the rim shows: the squares cover the rest)
+      const side = Math.min(x, N - 1 - x) < Math.min(y, N - 1 - y);    // the left and right rails run up and down
+      const gx = (side ? x : y) * k + (side ? 900 : 0), gy = (side ? y : x) * k;
+      const t = woodTone(W, gx, gy, 1.1, 1), i = (y * N + x) * 4;
+      d[i] = P[0][0] + (P[1][0] - P[0][0]) * t; d[i + 1] = P[0][1] + (P[1][1] - P[0][1]) * t; d[i + 2] = P[0][2] + (P[1][2] - P[0][2]) * t; d[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    finish(g, N, 0.12, 0.12);
+    return c;
+  }
+
+  // Tournament: a matte vinyl roll-up mat, cream and sage green, with the faint fine grain of the vinyl.
+  function vinylSurface(N, o) {
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, q = N / 8, k = 512 / N;
+    const n1 = noise2(o.seed), n2 = noise2(o.seed + 5), L = hex(o.light), D = hex(o.dark);
+    for (let y = 0; y < N; y++) {
+      const r = Math.min(7, Math.floor(y / q));
+      for (let x = 0; x < N; x++) {
+        const cc = Math.min(7, Math.floor(x / q)), P = (r + cc) % 2 === 0 ? L : D;
+        const m = 1 + (n1(x * k * 0.9, y * k * 0.9) - 0.5) * 0.05 + (fbm(n2, x * k * 0.012, y * k * 0.012, 3) - 0.5) * 0.05, i = (y * N + x) * 4;
+        d[i] = P[0] * m; d[i + 1] = P[1] * m; d[i + 2] = P[2] * m; d[i + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    finish(g, N, 0.05, 0.1);
+    return c;
+  }
+  function vinylFrame(N, o, band) {
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, k = 512 / N, n1 = noise2(o.seed + 9), P = hex(o.frame);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const m = 1 + (n1(x * k * 0.9, y * k * 0.9) - 0.5) * 0.08, i = (y * N + x) * 4; d[i] = P[0] * m; d[i + 1] = P[1] * m; d[i + 2] = P[2] * m; d[i + 3] = 255; }
+    g.putImageData(img, 0, 0);
+    finish(g, N, 0.06, 0.1);
+    return c;
+  }
+
+  // Neon Grid: dark glass squares under a glowing grid that runs from pink at the top to cyan at the bottom.
+  const neonCol = (o, y) => {   // the grid's colour at height y (0..1)
+    const a = hex(o.top), b = hex(o.bottom);
+    return [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * y));
+  };
+  function neonSurface(N, o) {
+    const c = canvasOf(N), g = c.getContext('2d'), q = N / 8, s = N / 512;
+    for (let r = 0; r < 8; r++) for (let cc = 0; cc < 8; cc++) {
+      const light = (r + cc) % 2 === 0, gr = g.createLinearGradient(0, r * q, 0, (r + 1) * q);
+      gr.addColorStop(0, light ? o.light[0] : o.dark[0]); gr.addColorStop(1, light ? o.light[1] : o.dark[1]);
+      g.fillStyle = gr; g.fillRect(cc * q, r * q, q + 1, q + 1);
+    }
+    // a faint haze of the grid's colours across the glass
+    let gr = g.createRadialGradient(N * 0.5, -N * 0.1, 0, N * 0.5, -N * 0.1, N * 0.9);
+    gr.addColorStop(0, 'rgba(255, 70, 170, 0.16)'); gr.addColorStop(1, 'rgba(255, 70, 170, 0)'); g.fillStyle = gr; g.fillRect(0, 0, N, N);
+    gr = g.createRadialGradient(N * 0.5, N * 1.1, 0, N * 0.5, N * 1.1, N * 0.9);
+    gr.addColorStop(0, 'rgba(60, 220, 255, 0.14)'); gr.addColorStop(1, 'rgba(60, 220, 255, 0)'); g.fillStyle = gr; g.fillRect(0, 0, N, N);
+    // fine scanlines, like an old monitor
+    g.fillStyle = 'rgba(255, 255, 255, 0.022)'; for (let y = 0; y < N; y += 3 * s) g.fillRect(0, y, N, s);
+    // the grid, in short runs so each can glow in its own colour (shadow glow works in every browser; canvas filters don't)
+    const grid = (w, blur, alpha, white) => {
+      g.save(); g.lineWidth = w; g.lineCap = 'butt';
+      for (let j = 0; j < 8; j++) {
+        const [R, G, B] = neonCol(o, (j + 0.5) / 8), col = white ? 'rgba(255, 255, 255, 1)' : `rgb(${R}, ${G}, ${B})`;
+        g.globalAlpha = alpha; g.strokeStyle = col; g.shadowColor = blur ? `rgb(${R}, ${G}, ${B})` : 'transparent'; g.shadowBlur = blur;
+        g.beginPath();
+        for (let i = 0; i <= 8; i++) { const p = Math.min(N - w / 2, Math.max(w / 2, i * q)); g.moveTo(p, j * q); g.lineTo(p, (j + 1) * q); }
+        const y = Math.min(N - w / 2, Math.max(w / 2, j * q)); g.moveTo(0, y); g.lineTo(N, y);
+        if (j === 7) { g.moveTo(0, N - w / 2); g.lineTo(N, N - w / 2); }
+        g.stroke();
+      }
+      g.restore();
+    };
+    g.globalCompositeOperation = 'lighter';
+    grid(5 * s, 14 * s, 0.28, false);     // the wide glow
+    grid(2.4 * s, 6 * s, 0.7, false);     // the tube
+    grid(0.8 * s, 0, 0.6, true);          // its white-hot core
+    // a bright node where the lines cross
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+      const x = i * q, y = j * q, [R, G, B] = neonCol(o, j / 8), rg = g.createRadialGradient(x, y, 0, x, y, 7 * s);
+      rg.addColorStop(0, 'rgba(255, 255, 255, 0.55)'); rg.addColorStop(0.35, `rgba(${R}, ${G}, ${B}, 0.35)`); rg.addColorStop(1, `rgba(${R}, ${G}, ${B}, 0)`);
+      g.fillStyle = rg; g.fillRect(x - 7 * s, y - 7 * s, 14 * s, 14 * s);
+    }
+    g.globalCompositeOperation = 'source-over';
+    return c;
+  }
+  // light pulses running along the grid lines, a few at a time
+  function neonAnimate(g, N, t, o) {
+    const q = N / 8, s = N / 512;
+    if (!st.pulses) { st.pulses = []; st.next = t + 600; }
+    if (t >= st.next && st.pulses.length < 3) {
+      const R = Math.random;
+      st.pulses.push({ h: R() < 0.5, i: 1 + Math.floor(R() * 7), dir: R() < 0.5 ? 1 : -1, t0: t, dur: 1700 + R() * 900 });
+      st.next = t + 700 + R() * 1300;
+    }
+    g.save(); g.globalCompositeOperation = 'lighter';
+    st.pulses = st.pulses.filter((p) => {
+      const u = (t - p.t0) / p.dur; if (u >= 1) return false;
+      const len = q * 1.6, travel = (N + len) * u - len / 2, head = p.dir > 0 ? travel : N - travel, tail = head - p.dir * len, fade = Math.sin(Math.PI * Math.min(1, u * 1.15));
+      const line = p.i * q, x0 = p.h ? tail : line, y0 = p.h ? line : tail, x1 = p.h ? head : line, y1 = p.h ? line : head;
+      const [R, G, B] = neonCol(o, p.h ? p.i / 8 : Math.max(0, Math.min(1, head / N)));
+      const gr = g.createLinearGradient(x0, y0, x1, y1);
+      gr.addColorStop(0, `rgba(${R}, ${G}, ${B}, 0)`); gr.addColorStop(0.75, `rgba(${R}, ${G}, ${B}, ${0.55 * fade})`); gr.addColorStop(1, `rgba(255, 255, 255, ${0.95 * fade})`);
+      g.strokeStyle = gr; g.lineCap = 'round'; g.shadowColor = `rgb(${R}, ${G}, ${B})`;
+      g.shadowBlur = 12 * s; g.lineWidth = 4 * s; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      g.shadowBlur = 0; g.lineWidth = 1.6 * s; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      const hx = p.h ? head : line, hy = p.h ? line : head, rg = g.createRadialGradient(hx, hy, 0, hx, hy, 9 * s);
+      rg.addColorStop(0, `rgba(255, 255, 255, ${0.9 * fade})`); rg.addColorStop(0.4, `rgba(${R}, ${G}, ${B}, ${0.45 * fade})`); rg.addColorStop(1, `rgba(${R}, ${G}, ${B}, 0)`);
+      g.fillStyle = rg; g.fillRect(hx - 9 * s, hy - 9 * s, 18 * s, 18 * s);
+      return true;
+    });
+    g.restore();
+  }
+
+  // ---- The original boards' own detail and movement (2026-12-15) ----
+  // These are drawn on the same canvas, laid over the squares (mostly as light, with 'screen'), under the pieces and labels.
+  const glowDot = (() => { const c = canvasOf(64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.75)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })();
+  const tinted = (col) => cached(`dot|${col}`, () => { const c = canvasOf(64), g = c.getContext('2d'); g.drawImage(glowDot, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, 64, 64);
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; g.drawImage(glowDot, 16, 16, 32, 32); return c; });
+  const blank = (N) => canvasOf(N);
+
+  // Aurora: two curtains of light with fine rays, green at their sharp lower edge, fading up through teal to violet; they ripple and drift.
+  function auroraSprite(N, o) {
+    const W = N, H = Math.round(N * 0.5), c = canvasOf(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), d = img.data, n = noise2(o.seed), k = 512 / N;
+    for (let x = 0; x < W; x++) {
+      const ray = Math.min(1, Math.pow(0.3 + 0.9 * fbm(n, x * k * 0.05, 3.7, 3), 1.6) * (0.7 + 0.5 * n(x * k * 0.6, 9.1)));
+      for (let y = 0; y < H; y++) {
+        const v = y / H, edge = 0.86, a = v > edge ? Math.max(0, 1 - (v - edge) / 0.05) : Math.pow(v / edge, 2.4), i = (y * W + x) * 4;
+        const top = 1 - v;  // the colour climbs from green to violet
+        d[i] = 90 + 150 * Math.max(0, top - 0.45) * 1.6; d[i + 1] = 255 - 150 * Math.max(0, top - 0.3); d[i + 2] = 160 + 95 * top; d[i + 3] = 255 * a * ray;
+      }
+    }
+    g.putImageData(img, 0, 0); return c;
+  }
+  function auroraAnimate(g, N, t, o) {
+    if (!st.spr || st.spr.width !== N) st.spr = cached(`aurora|${N}`, () => auroraSprite(N, o));
+    const S = st.spr, H = S.height, w = Math.max(2, Math.round(N / 220));
+    g.save(); g.globalCompositeOperation = 'lighter';
+    [[0.3, 0.000011, 1, 1], [0.6, -0.000008, 0.75, 0.8]].forEach(([y0, drift, amp, alpha], j) => {
+      for (let x = 0; x < N; x += w) {
+        const u = x / N, y = N * y0 + N * 0.06 * amp * Math.sin(u * 5.2 + t * 0.00007 + j * 2) + N * 0.025 * Math.sin(u * 13.7 - t * 0.00012 + j);
+        const sx = Math.floor(((x + t * drift * N) % N + N) % N), flick = 0.62 + 0.38 * Math.sin(u * 31 + t * 0.00028 + j * 4) * Math.sin(u * 7 - t * 0.00013);
+        g.globalAlpha = alpha * flick; g.drawImage(S, sx, 0, Math.min(w, N - sx), H, x, y - H * 0.55, w, H);
+      }
+    });
+    g.restore();
+  }
+
+  // Nebula: faint coloured dust, a field of twinkling stars and now and then a shooting star.
+  function nebulaSurface(N, o) {
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, n = noise2(o.seed), m = noise2(o.seed + 3), k = 512 / N;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const a = Math.max(0, fbm(n, x * k * 0.006, y * k * 0.006, 5) - 0.45) * 2.2, b = fbm(m, x * k * 0.01 + 40, y * k * 0.01, 4), i = (y * N + x) * 4;
+      d[i] = 120 + 120 * b; d[i + 1] = 70 + 60 * (1 - b); d[i + 2] = 255; d[i + 3] = 255 * Math.min(0.35, a * a * 0.9);
+    }
+    g.putImageData(img, 0, 0);
+    const R = rng(o.seed + 5), s = N / 512;   // the faint stars that don't twinkle
+    for (let i = 0; i < 260; i++) { g.globalAlpha = 0.25 + R() * 0.45; g.fillStyle = '#fff'; const r = (0.35 + R() * 0.5) * s; g.beginPath(); g.arc(R() * N, R() * N, r, 0, 7); g.fill(); }
+    g.globalAlpha = 1; return c;
+  }
+  function starsAnimate(g, N, t, o) {
+    const s = N / 512;
+    if (!st.stars) { const R = rng(o.seed + 11), cols = ['#ffffff', '#cfe0ff', '#ffe2c4', '#e3d4ff']; st.stars = Array.from({ length: 70 }, () => ({ x: R() * N, y: R() * N, r: (2 + R() * R() * 7) * s, b: 0.35 + R() * 0.65, f: 0.0008 + R() * 0.002, p: R() * 7, c: cols[Math.floor(R() * 4)] })); st.next = t + 3000; }
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const a of st.stars) {
+      const tw = a.b * (0.55 + 0.45 * Math.sin(t * a.f + a.p)), r = a.r * (0.85 + 0.15 * tw);
+      g.globalAlpha = tw; g.drawImage(tinted(a.c), a.x - r, a.y - r, r * 2, r * 2);
+      if (a.r > 6 * s) { g.globalAlpha = tw * 0.5; g.fillStyle = a.c; g.fillRect(a.x - r * 1.6, a.y - 0.35 * s, r * 3.2, 0.7 * s); g.fillRect(a.x - 0.35 * s, a.y - r * 1.6, 0.7 * s, r * 3.2); }
+    }
+    if (t >= st.next && !st.shoot) { const R = Math.random; st.shoot = { x: N * (0.2 + R() * 0.7), y: N * R() * 0.4, a: Math.PI * (0.62 + R() * 0.15), t0: t, d: 850 }; }
+    if (st.shoot) {
+      const S = st.shoot, u = (t - S.t0) / S.d;
+      if (u >= 1) { st.shoot = null; st.next = t + 9000 + Math.random() * 9000; }
+      else { const L = N * 0.42 * u, hx = S.x + Math.cos(S.a) * L, hy = S.y + Math.sin(S.a) * L, tx = hx - Math.cos(S.a) * N * 0.16, ty = hy - Math.sin(S.a) * N * 0.16, f = Math.sin(Math.PI * u);
+        const gr = g.createLinearGradient(tx, ty, hx, hy); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, `rgba(255,255,255,${0.9 * f})`);
+        g.globalAlpha = 1; g.strokeStyle = gr; g.lineWidth = 1.6 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke();
+        g.globalAlpha = f; g.drawImage(glowDot, hx - 6 * s, hy - 6 * s, 12 * s, 12 * s); }
+    }
+    g.restore();
+  }
+
+  // Glacier (rebuilt 2026-12-15, Jimmy: "colder and icier, frost creeping across"): carved blocks of ice, frosted white
+  // and deep clear blue, with fractures and trapped bubbles in the blue; frost creeps in over the top (iceAnimate).
+  function iceSurface(N, o) {
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, q = N / 8, k = 512 / N, s = N / 512;
+    const n1 = noise2(o.seed), n2 = noise2(o.seed + 3), n3 = noise2(o.seed + 6), R = rng(o.seed + 9);
+    const L0 = [242, 251, 255], L1 = [204, 231, 248], D0 = [126, 186, 230], D1 = [44, 104, 164];
+    for (let y = 0; y < N; y++) {
+      const r = Math.min(7, Math.floor(y / q)), v = (y - r * q) / q;
+      for (let x = 0; x < N; x++) {
+        const cc = Math.min(7, Math.floor(x / q)), i = (y * N + x) * 4, X = x * k, Y = y * k;
+        let cr, cg, cb;
+        if ((r + cc) % 2 === 0) {
+          // frosted ice: milky, with a fine crystalline grain and the odd sparkle
+          const m = fbm(n1, X * 0.03, Y * 0.03, 3), grain = n2(X * 1.4, Y * 1.4), t = Math.max(0, Math.min(1, v * 0.45 + (m - 0.5) * 0.9 + 0.2));
+          cr = L0[0] + (L1[0] - L0[0]) * t; cg = L0[1] + (L1[1] - L0[1]) * t; cb = L0[2] + (L1[2] - L0[2]) * t;
+          const sp = grain > 0.86 ? 14 : (grain - 0.5) * 8; cr += sp; cg += sp; cb += sp * 0.5;
+        } else {
+          // clear ice: light coming down through it, cloudy veils deep inside, long streaks where it froze in layers
+          const cloud = fbm(n1, X * 0.011 + cc * 7, Y * 0.011 + r * 5, 4), streak = fbm(n3, X * 0.004 + Y * 0.02, Y * 0.004 - X * 0.02, 3);
+          const t = Math.max(0, Math.min(1, v * 0.75 + (streak - 0.5) * 0.6)), w = Math.max(0, cloud - 0.48) * 1.9;
+          cr = D0[0] + (D1[0] - D0[0]) * t; cg = D0[1] + (D1[1] - D0[1]) * t; cb = D0[2] + (D1[2] - D0[2]) * t;
+          cr += (235 - cr) * w * 0.55; cg += (248 - cg) * w * 0.55; cb += (255 - cb) * w * 0.55;
+        }
+        d[i] = cr; d[i + 1] = cg; d[i + 2] = cb; d[i + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    for (let r = 0; r < 8; r++) for (let cc = 0; cc < 8; cc++) {
+      const x0 = cc * q, y0 = r * q, dark = (r + cc) % 2 === 1;
+      g.save(); g.beginPath(); g.rect(x0, y0, q, q); g.clip();
+      if (dark) {
+        // fracture planes: a bright face with a darker refraction beside it, and short side cracks
+        const nf = 1 + Math.floor(R() * 2);
+        for (let f = 0; f < nf; f++) {
+          let x = x0 + R() * q, y = y0 + R() * q; const a = R() * Math.PI, L = q * (0.5 + R() * 0.7), steps = 8;
+          const pts = [[x - Math.cos(a) * L / 2, y - Math.sin(a) * L / 2]];
+          for (let j = 1; j <= steps; j++) pts.push([pts[0][0] + Math.cos(a) * L * j / steps + (R() - 0.5) * 3 * s, pts[0][1] + Math.sin(a) * L * j / steps + (R() - 0.5) * 3 * s]);
+          const line = (dx, dy, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); pts.forEach(([px, py], j) => (j ? g.lineTo(px + dx, py + dy) : g.moveTo(px + dx, py + dy))); g.stroke(); };
+          line(1.1 * s, 1.1 * s, 'rgba(20, 60, 110, 0.35)', 1.2 * s);
+          line(0, 0, 'rgba(235, 250, 255, 0.7)', 0.9 * s);
+          line(-1.6 * s, -0.6 * s, 'rgba(210, 240, 255, 0.18)', 3 * s);
+          for (let j = 1; j < steps; j++) if (R() < 0.35) { const [px, py] = pts[j], b = a + (R() < 0.5 ? 1 : -1) * (0.7 + R() * 0.6), l = q * (0.06 + R() * 0.12);
+            g.strokeStyle = 'rgba(235, 250, 255, 0.5)'; g.lineWidth = 0.6 * s; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(b) * l, py + Math.sin(b) * l); g.stroke(); }
+        }
+        // bubbles trapped as it froze
+        const nb = 3 + Math.floor(R() * 7);
+        for (let b = 0; b < nb; b++) { const bx = x0 + R() * q, by = y0 + R() * q, br = (0.5 + R() * R() * 2.2) * s;
+          g.strokeStyle = 'rgba(230, 248, 255, 0.55)'; g.lineWidth = 0.5 * s; g.beginPath(); g.arc(bx, by, br, 0, 7); g.stroke();
+          g.fillStyle = 'rgba(255, 255, 255, 0.85)'; g.beginPath(); g.arc(bx - br * 0.35, by - br * 0.35, br * 0.3, 0, 7); g.fill(); }
+      }
+      // each square is a carved block: light along the top and left, a cold shadow along the bottom and right
+      let gr = g.createLinearGradient(x0, y0, x0, y0 + q * 0.12); gr.addColorStop(0, 'rgba(255, 255, 255, 0.55)'); gr.addColorStop(1, 'rgba(255, 255, 255, 0)'); g.fillStyle = gr; g.fillRect(x0, y0, q, q * 0.12);
+      gr = g.createLinearGradient(x0, y0, x0 + q * 0.08, y0); gr.addColorStop(0, 'rgba(255, 255, 255, 0.35)'); gr.addColorStop(1, 'rgba(255, 255, 255, 0)'); g.fillStyle = gr; g.fillRect(x0, y0, q * 0.08, q);
+      g.fillStyle = 'rgba(16, 58, 104, 0.22)'; g.fillRect(x0, y0 + q - 1.4 * s, q, 1.4 * s); g.fillRect(x0 + q - 1.2 * s, y0, 1.2 * s, q);
+      g.restore();
+    }
+    // a frosted rim where the cold is worst, round the edge of the board
+    for (const [x0, y0, x1, y1] of [[0, 0, 0, 1], [0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0]]) {
+      const gr = g.createLinearGradient(x0 * N, y0 * N, x1 * N * 0.07 + x0 * N * 0.93, y1 * N * 0.07 + y0 * N * 0.93);
+      gr.addColorStop(0, 'rgba(240, 250, 255, 0.5)'); gr.addColorStop(1, 'rgba(240, 250, 255, 0)'); g.fillStyle = gr; g.fillRect(0, 0, N, N);
+    }
+    // the cold light over it all: a pale specular sheen from the top left
+    const gr = g.createLinearGradient(0, 0, N, N);
+    gr.addColorStop(0, 'rgba(255, 255, 255, 0.14)'); gr.addColorStop(0.45, 'rgba(200, 235, 255, 0)'); gr.addColorStop(1, 'rgba(10, 50, 100, 0.12)');
+    g.fillStyle = gr; g.fillRect(0, 0, N, N);
+    return c;
+  }
+  function iceFrame(N, o, band) {
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, k = 512 / N, n1 = noise2(o.seed + 21), n2 = noise2(o.seed + 22);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (x > band && y > band && x < N - 1 - band && y < N - 1 - band) { x = N - 2 - band; continue; }
+      const m = fbm(n1, x * k * 0.04, y * k * 0.04, 3), gr = n2(x * k * 1.2, y * k * 1.2), t = Math.max(0, Math.min(1, m * 1.2 - 0.1)), i = (y * N + x) * 4, sp = gr > 0.85 ? 18 : 0;
+      d[i] = 196 + 50 * t + sp; d[i + 1] = 226 + 26 * t + sp; d[i + 2] = 246 + 9 * t; d[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    finish(g, N, 0.12, 0.08);
+    return c;
+  }
+
+  // Frost creeping over the ice: branching crystals grow in from the edges (and now and then from inside the board),
+  // linger, then fade, and grow again somewhere else. Each crystal is a list of segments in the order they freeze.
+  function frostCrystal(N, R, edge) {
+    const q = N / 8, s = N / 512, segs = [];
+    let x, y, a;
+    if (edge) {
+      const side = Math.floor(R() * 4), p = R() * N;
+      [x, y, a] = [[p, 0, Math.PI / 2], [N, p, Math.PI], [p, N, -Math.PI / 2], [0, p, 0]][side];
+      a += (R() - 0.5) * 0.9;
+    } else { x = R() * N; y = R() * N; a = R() * Math.PI * 2; }
+    const grow = (x1, y1, ang, L, d0, depth) => {
+      const steps = Math.max(2, Math.round(L / (4 * s)));
+      let px = x1, py = y1, dist = d0;
+      for (let j = 0; j < steps; j++) {
+        ang += (R() - 0.5) * 0.12;
+        const nx = px + Math.cos(ang) * L / steps, ny = py + Math.sin(ang) * L / steps, nd = dist + L / steps;
+        segs.push([px, py, nx, ny, dist, nd, depth]);
+        if (depth < 2 && j > 0 && R() < 0.42) {   // ice branches at 60 degrees, both ways
+          const bl = L * (0.16 + R() * 0.16) * (1 - j / steps * 0.6);
+          grow(nx, ny, ang + Math.PI / 3, bl, nd, depth + 1);
+          if (R() < 0.8) grow(nx, ny, ang - Math.PI / 3, bl * (0.8 + R() * 0.3), nd, depth + 1);
+        }
+        px = nx; py = ny; dist = nd;
+      }
+    };
+    const arms = edge ? 1 + Math.floor(R() * 2) : 3;
+    for (let j = 0; j < arms; j++) grow(x, y, a + (edge ? (j - (arms - 1) / 2) * 0.7 : j * Math.PI * 2 / 3), q * (edge ? 0.9 + R() * 1.2 : 0.3 + R() * 0.3), 0, 0);
+    const maxD = segs.reduce((m, sg) => Math.max(m, sg[5]), 0);
+    return { segs, maxD };
+  }
+  function iceAnimate(g, N, t, o) {
+    const s = N / 512;
+    if (!st.cr) {
+      st.cr = []; st.R = rng(o.seed + 77);
+      for (let i = 0; i < 7; i++) { const C = frostCrystal(N, st.R, i < 6); C.t0 = t - st.R() * 30000; C.grow = 16000 + st.R() * 12000; C.hold = 9000 + st.R() * 14000; C.fade = 5000; st.cr.push(C); }
+      st.glints = []; st.next = t;
+    }
+    g.save(); g.lineCap = 'round';
+    const tips = [];
+    st.cr = st.cr.map((C) => {
+      const age = t - C.t0, life = C.grow + C.hold + C.fade;
+      if (age > life) { const n = frostCrystal(N, st.R, st.R() < 0.8); n.t0 = t; n.grow = 16000 + st.R() * 12000; n.hold = 9000 + st.R() * 14000; n.fade = 5000; return n; }
+      const u = Math.min(1, age / C.grow), D = C.maxD * (1 - Math.pow(1 - u, 2.2)), alpha = age < C.grow + C.hold ? 1 : 1 - (age - C.grow - C.hold) / C.fade;
+      for (const [pass, col, wk, dx, dy] of [[0, 'rgba(50, 100, 160, 0.32)', 0.9, 0.6, 0.8], [1, 'rgba(225, 245, 255, 0.16)', 2.6, 0, 0], [2, 'rgba(255, 255, 255, 0.88)', 0.8, 0, 0]]) {
+        g.globalAlpha = alpha; g.strokeStyle = col;
+        for (let dep = 0; dep <= 3; dep++) {
+          g.lineWidth = (1.3 - dep * 0.35) * s * wk; g.beginPath(); let any = false;
+          for (const [x1, y1, x2, y2, d0, d1, de] of C.segs) {
+            if (de !== dep || d0 >= D) continue;
+            const f = d1 <= D ? 1 : (D - d0) / (d1 - d0);
+            g.moveTo(x1 + dx * s, y1 + dy * s); g.lineTo(x1 + (x2 - x1) * f + dx * s, y1 + (y2 - y1) * f + dy * s); any = true;
+          }
+          if (any) g.stroke();
+        }
+      }
+      return C;
+    });
+    g.restore();
+  }
+
+  // Volcanic (rebuilt 2026-12-15): blocks of cooled basalt and glossy obsidian floating on molten lava, which glows in
+  // the seams between them and in the cracks of the basalt; hot spots flow along the seams and embers rise (lavaAnimate).
+  function lavaLayers(N, o) {
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, q = N / 8, k = 512 / N, s = N / 512;
+    const hot = canvasOf(N), hg = hot.getContext('2d'), himg = hg.createImageData(N, N), hd = himg.data;
+    const n1 = noise2(o.seed), n2 = noise2(o.seed + 4), n3 = noise2(o.seed + 8), seam = 1.6 * s;
+    for (let y = 0; y < N; y++) {
+      const r = Math.min(7, Math.floor(y / q)), ly = y - r * q;
+      for (let x = 0; x < N; x++) {
+        const cc = Math.min(7, Math.floor(x / q)), lx = x - cc * q, i = (y * N + x) * 4, X = x * k, Y = y * k;
+        const edgeD = Math.min(lx, ly, q - lx, q - ly);                       // how far from the lava in the seams
+        const spill = Math.exp(-Math.max(0, edgeD - seam) / (3.5 * s));          // the lava's light on the block's edge
+        let cr, cg, cb, heat = 0;
+        if ((r + cc) % 2 === 0) {
+          // cooled basalt: rough, warm grey-brown, pitted with gas holes, veined with glowing cracks
+          const m = fbm(n1, X * 0.02, Y * 0.02, 5), ves = n2(X * 0.24, Y * 0.24) * 0.7 + n2(X * 0.9 + 40, Y * 0.9) * 0.3, ridge = 1 - Math.abs(2 * fbm(n3, X * 0.018 + cc * 5, Y * 0.018 + r * 3, 4) - 1);
+          const t = Math.max(0, Math.min(1, (m - 0.25) * 1.4));
+          const grit = (n3(X * 2.1, Y * 2.1) - 0.5) * 14; cr = 112 - 58 * t + grit; cg = 82 - 44 * t + grit * 0.8; cb = 74 - 40 * t + grit * 0.7;
+          if (ves > 0.72) { const p = Math.min(1, (ves - 0.72) / 0.12); cr *= 1 - 0.6 * p; cg *= 1 - 0.6 * p; cb *= 1 - 0.6 * p; }
+          else if (ves > 0.67) { cr += 12; cg += 9; cb += 7; }                // the lit rim of a gas hole
+          if (ridge > 0.955) heat = Math.min(1, (ridge - 0.955) / 0.03);       // a crack with lava showing in it
+        } else {
+          // obsidian: black volcanic glass, with soft ripples where it cooled and a red reflection of the lava
+          const m = fbm(n2, X * 0.012, Y * 0.012, 3), flow = fbm(n1, X * 0.006 + Y * 0.01, Y * 0.006, 3);   // faint flow bands where the glass set
+          const sheen = Math.pow(Math.max(0, 1 - Math.hypot(lx / q - 0.32, (ly / q - 0.24) * 1.6) * 1.9), 2) * 0.3 + Math.max(0, flow - 0.55) * 0.12;
+          cr = 20 + 30 * sheen * 6 + 14 * m; cg = 12 + 22 * sheen * 6 + 6 * m; cb = 13 + 26 * sheen * 6 + 6 * m;
+        }
+        if (edgeD < seam) heat = 1;
+        // the lava's glow on the rock, deep red to orange
+        cr += 200 * spill * 0.4; cg += 64 * spill * 0.4; cb += 18 * spill * 0.3;
+        if (heat > 0) { cr = cr + (190 - cr) * heat * 0.8; cg = cg + (52 - cg) * heat * 0.8; cb = cb + (16 - cb) * heat * 0.8; }
+        d[i] = cr; d[i + 1] = cg; d[i + 2] = cb; d[i + 3] = 255;
+        // the hot layer: where the lava is, white-yellow at its core
+        const hv = Math.max(heat, edgeD < seam * 2.2 ? Math.exp(-Math.max(0, edgeD - seam * 0.4) / (1.6 * s)) : 0);
+        hd[i] = 255; hd[i + 1] = 120 + 120 * hv; hd[i + 2] = 40 + 90 * hv * hv; hd[i + 3] = 255 * hv;
+      }
+    }
+    g.putImageData(img, 0, 0); hg.putImageData(himg, 0, 0);
+    finish(g, N, 0.05, 0.22);
+    c.hot = hot; return c;
+  }
+  function lavaFrame(N, o, band) {
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, k = 512 / N, n1 = noise2(o.seed + 31), n2 = noise2(o.seed + 32);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (x > band && y > band && x < N - 1 - band && y < N - 1 - band) { x = N - 2 - band; continue; }
+      const m = fbm(n1, x * k * 0.05, y * k * 0.05, 3), v = n2(x * k * 0.7, y * k * 0.7), i = (y * N + x) * 4, inner = Math.min(x, y, N - 1 - x, N - 1 - y) / band;
+      const glow = Math.max(0, inner - 0.55) * 1.6;   // the lava's light reaching the inside of the rim
+      d[i] = 34 + 30 * m + 120 * glow * glow - (v > 0.8 ? 14 : 0); d[i + 1] = 24 + 18 * m + 30 * glow * glow - (v > 0.8 ? 10 : 0); d[i + 2] = 22 + 14 * m + 6 * glow; d[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    finish(g, N, 0.06, 0.1);
+    return c;
+  }
+  function lavaAnimate(g, N, t, o) {
+    if (!surf || !surf.hot) return;
+    const s = N / 512;
+    if (!st.blobs) {
+      const R = rng(o.seed + 3);
+      st.blobs = Array.from({ length: 7 }, () => ({ x: R(), y: R(), r: 0.16 + R() * 0.16, fx: 0.00004 + R() * 0.00006, fy: 0.00003 + R() * 0.00006, p: R() * 7 }));
+      st.mask = canvasOf(N); st.embers = []; st.next = t; st.t = t;
+    }
+    // hot spots wander over the board; where they are, the lava in the seams and cracks burns bright
+    const m = st.mask.getContext('2d');
+    m.globalCompositeOperation = 'source-over'; m.clearRect(0, 0, N, N);
+    for (const B of st.blobs) {
+      const x = N * (0.5 + 0.55 * Math.sin(t * B.fx + B.p)), y = N * (0.5 + 0.55 * Math.cos(t * B.fy + B.p * 1.7)), r = N * B.r, gr = m.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); m.fillStyle = gr; m.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    m.globalAlpha = 0.35; m.fillRect(0, 0, N, N); m.globalAlpha = 1;   // (everywhere glows a little)
+    m.globalCompositeOperation = 'source-in'; m.drawImage(surf.hot, 0, 0, N, N);
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.9 + 0.1 * Math.sin(t * 0.002); g.drawImage(st.mask, 0, 0);
+    // embers rising off the seams, flickering, drifting with the heat
+    const dt = Math.min(60, t - st.t); st.t = t;
+    if (t >= st.next && st.embers.length < 26) {
+      const q = N / 8, R = Math.random, vert = R() < 0.5, line = (1 + Math.floor(R() * 7)) * q, along = R() * N;
+      st.embers.push({ x: vert ? line : along, y: vert ? along : line, vx: (R() - 0.5) * 0.012 * s, vy: -(0.012 + R() * 0.025) * s, life: 1800 + R() * 2200, t0: t, r: (1.6 + R() * 2.4) * s, p: R() * 7 });
+      st.next = t + 90 + R() * 260;
+    }
+    st.embers = st.embers.filter((E) => {
+      const u = (t - E.t0) / E.life; if (u >= 1) return false;
+      E.x += (E.vx + Math.sin(t * 0.004 + E.p) * 0.006 * s) * dt; E.y += E.vy * dt;
+      const f = (1 - u) * (0.65 + 0.35 * Math.sin(t * 0.03 + E.p)), r = E.r * (1 - u * 0.5);
+      g.globalAlpha = f; g.drawImage(tinted(u < 0.4 ? '#ffd27a' : '#ff6a2a'), E.x - r * 2, E.y - r * 2, r * 4, r * 4);
+      return true;
+    });
+    g.restore();
+  }
+
+  // Deep Sea (redone 2026-12-15, Jimmy: "looks more like a pool"): the deep ocean. Dark water, darker with depth; faint shafts
+  // of light from far above; marine snow sinking; plankton glowing blue-green now and then (abyssAnimate).
+  function abyssSurface(N, o) {
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, q = N / 8, k = 512 / N, n1 = noise2(o.seed), n2 = noise2(o.seed + 2);
+    const L0 = [22, 78, 108], L1 = [8, 40, 64], D0 = [6, 26, 44], D1 = [2, 9, 18];
+    for (let y = 0; y < N; y++) {
+      const r = Math.min(7, Math.floor(y / q)), depth = y / N;
+      for (let x = 0; x < N; x++) {
+        const cc = Math.min(7, Math.floor(x / q)), i = (y * N + x) * 4, A = (r + cc) % 2 === 0 ? L0 : D0, B = (r + cc) % 2 === 0 ? L1 : D1;
+        const murk = fbm(n1, x * k * 0.008, y * k * 0.008, 4) - 0.5, t = Math.max(0, Math.min(1, depth * 0.9 + murk * 0.5)), grain = (n2(x * k * 1.5, y * k * 1.5) - 0.5) * 5;
+        d[i] = A[0] + (B[0] - A[0]) * t + grain; d[i + 1] = A[1] + (B[1] - A[1]) * t + grain; d[i + 2] = A[2] + (B[2] - A[2]) * t + grain; d[i + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    // the last of the daylight, high up, fading into the dark
+    const gr = g.createLinearGradient(0, 0, 0, N); gr.addColorStop(0, 'rgba(90, 170, 210, 0.16)'); gr.addColorStop(0.5, 'rgba(90, 170, 210, 0)'); gr.addColorStop(1, 'rgba(0, 0, 0, 0.25)');
+    g.fillStyle = gr; g.fillRect(0, 0, N, N);
+    return c;
+  }
+  function raySprite() {
+    return cached('ray', () => { const c = canvasOf(64, 512), g = c.getContext('2d');
+      const v = g.createLinearGradient(0, 0, 0, 512); v.addColorStop(0, 'rgba(160, 225, 255, 1)'); v.addColorStop(0.6, 'rgba(120, 200, 240, 0.35)'); v.addColorStop(1, 'rgba(120, 200, 240, 0)');
+      g.fillStyle = v; g.fillRect(0, 0, 64, 512); g.globalCompositeOperation = 'destination-in';
+      const h = g.createLinearGradient(0, 0, 64, 0); h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(0.5, 'rgba(0,0,0,1)'); h.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = h; g.fillRect(0, 0, 64, 512); return c; });
+  }
+  function abyssAnimate(g, N, t, o) {
+    const s = N / 512;
+    if (!st.snow) {
+      const R = rng(o.seed + 1);
+      st.rays = Array.from({ length: 5 }, (_, i) => ({ x: (0.1 + i * 0.2 + (R() - 0.5) * 0.1) * N, w: (0.07 + R() * 0.1) * N, a: 0.25 + R() * 0.05, p: R() * 7, f: 0.00006 + R() * 0.00006 }));
+      st.snow = Array.from({ length: 70 }, () => ({ x: R() * N, y: R() * N, r: (0.4 + R() * R() * 1.4) * s, v: (0.004 + R() * 0.008) * s, b: 0.25 + R() * 0.5, p: R() * 7 }));
+      st.glow = []; st.next = t; st.t = t;
+    }
+    const dt = Math.min(60, t - st.t); st.t = t;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    // shafts of light from far above, slanting and swaying very slowly
+    for (const Ry of st.rays) {
+      const sway = Math.sin(t * Ry.f + Ry.p) * N * 0.04, f = 0.5 + 0.5 * Math.sin(t * Ry.f * 1.7 + Ry.p * 2);
+      g.save(); g.translate(Ry.x + sway, -N * 0.05); g.rotate(0.28); g.globalAlpha = 0.07 + 0.08 * f; g.drawImage(raySprite(), -Ry.w / 2, 0, Ry.w, N * 1.05); g.restore();
+    }
+    // marine snow, sinking and drifting
+    g.fillStyle = 'rgb(200, 230, 240)';
+    for (const M of st.snow) {
+      M.y += M.v * dt; M.x += Math.sin(t * 0.0005 + M.p) * 0.002 * s * dt;
+      if (M.y > N + 4 * s) { M.y = -4 * s; M.x = Math.random() * N; }
+      g.globalAlpha = M.b * (1 - 0.6 * M.y / N); g.beginPath(); g.arc(M.x, M.y, M.r, 0, 7); g.fill();
+    }
+    // plankton lighting up: a soft blue-green glow that swells and fades, sometimes in a little drifting cluster
+    if (t >= st.next) {
+      const R = Math.random, x = R() * N, y = N * (0.25 + R() * 0.75), n = R() < 0.35 ? 3 + Math.floor(R() * 4) : 1;
+      for (let i = 0; i < n; i++) st.glow.push({ x: x + (R() - 0.5) * 30 * s, y: y + (R() - 0.5) * 30 * s, r: (5 + R() * 9) * s, t0: t + i * 140, life: 2200 + R() * 1800, c: R() < 0.7 ? '#3ff0d8' : '#5aa8ff', vx: (R() - 0.5) * 0.006 * s, vy: -(0.002 + R() * 0.004) * s });
+      st.next = t + 700 + R() * 1500;
+    }
+    st.glow = st.glow.filter((P) => {
+      const u = (t - P.t0) / P.life; if (u >= 1) return false; if (u < 0) return true;
+      P.x += P.vx * dt; P.y += P.vy * dt;
+      const f = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.6)), 1.5), r = P.r * (0.7 + 0.3 * f);
+      g.globalAlpha = 0.75 * f; g.drawImage(tinted(P.c), P.x - r, P.y - r, r * 2, r * 2);
+      return true;
+    });
+    g.restore();
+  }
+
+  // Solar Wind (redone 2026-12-15): the sun's corona glowing in from the top-left corner, its streamers turning slowly,
+  // and the solar wind streaming out along curved field lines, gold near the sun, cooling to red as it goes (coronaAnimate).
+  function coronaSprite(N, o) {
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, n = noise2(o.seed), cx = -0.16 * N, cy = -0.16 * N;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) / N, a = Math.atan2(dy, dx), i = (y * N + x) * 4;
+      const streamer = Math.pow(fbm(n, a * 9, 1.3, 3), 2.2) * 1.6, glow = Math.exp(-r * 3.6) * (0.55 + streamer * 0.9) + Math.exp(-r * 8) * 0.8;
+      d[i] = 255; d[i + 1] = 150 + 100 * Math.exp(-r * 4); d[i + 2] = 60 + 150 * Math.exp(-r * 7); d[i + 3] = 255 * Math.min(1, glow);
+    }
+    g.putImageData(img, 0, 0); return c;
+  }
+  function coronaAnimate(g, N, t, o) {
+    const s = N / 512, cx = -0.16 * N, cy = -0.16 * N;
+    if (!st.lines) {
+      const R = rng(o.seed + 2);
+      st.spr = cached(`corona|${N}`, () => coronaSprite(N, o));
+      st.lines = Array.from({ length: 16 }, (_, i) => ({ a: 0.08 + (i / 15) * (Math.PI / 2 - 0.16) + (R() - 0.5) * 0.06, bend: (R() - 0.5) * 0.9 }));
+      st.parts = Array.from({ length: 130 }, () => ({ l: Math.floor(R() * 16), r: R(), v: 0.00005 + R() * 0.00008, w: (1 + R() * 1.8) * s, len: 0.05 + R() * 0.08, b: 0.4 + R() * 0.6 }));
+      st.t = t;
+    }
+    const dt = Math.min(60, t - st.t); st.t = t;
+    const at = (L, r) => { const a = L.a + L.bend * r * r; return [cx + Math.cos(a) * (0.22 + r * 1.45) * N, cy + Math.sin(a) * (0.22 + r * 1.45) * N]; };
+    g.save(); g.globalCompositeOperation = 'lighter';
+    // the corona, breathing slowly
+    g.globalAlpha = 0.85 + 0.1 * Math.sin(t * 0.0004); g.drawImage(st.spr, 0, 0);
+    // the field lines, very faint
+    g.lineWidth = 0.8 * s; g.strokeStyle = 'rgba(255, 190, 110, 1)';
+    for (const L of st.lines) { g.globalAlpha = 0.12; g.beginPath(); for (let k2 = 0; k2 <= 24; k2++) { const [x, y] = at(L, k2 / 24); k2 ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+    // the wind itself
+    g.lineCap = 'round';
+    for (const P of st.parts) {
+      P.r += P.v * dt; if (P.r > 1) { P.r = 0; P.l = Math.floor(Math.random() * 16); }
+      const L = st.lines[P.l], [x1, y1] = at(L, P.r), [x0, y0] = at(L, Math.max(0, P.r - P.len)), fade = Math.min(1, P.r * 6) * (1 - P.r * 0.85);
+      const hot = 1 - P.r, gr = g.createLinearGradient(x0, y0, x1, y1);
+      gr.addColorStop(0, 'rgba(255, 120, 40, 0)'); gr.addColorStop(1, `rgba(255, ${140 + 100 * hot | 0}, ${60 + 140 * hot * hot | 0}, 1)`);
+      g.globalAlpha = P.b * fade; g.strokeStyle = gr; g.lineWidth = P.w; g.shadowColor = 'rgba(255, 150, 60, 0.9)'; g.shadowBlur = 6 * s; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    }
+    g.restore();
+  }
+
+  // Blooming Garden: a few petals drifting down across the board, turning as they fall.
+  function petalSprite(col) {
+    return cached(`petal|${col}`, () => { const c = canvasOf(64), g = c.getContext('2d'), gr = g.createLinearGradient(0, 8, 0, 56);
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, col); gr.addColorStop(1, col);
+      g.fillStyle = gr; g.beginPath(); g.moveTo(32, 58); g.bezierCurveTo(4, 40, 10, 10, 28, 6); g.quadraticCurveTo(32, 12, 36, 6); g.bezierCurveTo(54, 10, 60, 40, 32, 58); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(32, 52); g.quadraticCurveTo(30, 32, 32, 14); g.stroke(); return c; });
+  }
+  function petalsAnimate(g, N, t, o) {
+    const s = N / 512;
+    if (!st.pet) { const R = rng(o.seed), cols = ['#ff9fcf', '#ffc0dc', '#ffd7a8', '#f4b8ff', '#ffffff']; st.pet = Array.from({ length: 14 }, () => ({ x: R() * N, y: R() * N, z: 0.6 + R() * 0.6, c: cols[Math.floor(R() * 5)], p: R() * 7, sp: 0.6 + R() * 0.8 })); st.t = t; }
+    const dt = Math.min(60, t - st.t); st.t = t;
+    g.save();
+    for (const P of st.pet) {
+      P.y += 0.012 * s * P.z * P.sp * dt; P.x += (0.006 * s + Math.sin(t * 0.0009 * P.sp + P.p) * 0.012 * s) * dt;
+      if (P.y > N + 20 * s) { P.y = -20 * s; P.x = Math.random() * N; } if (P.x > N + 20 * s) P.x = -20 * s;
+      const r = 13 * s * P.z, flip = Math.cos(t * 0.0016 * P.sp + P.p);
+      g.save(); g.translate(P.x, P.y); g.rotate(Math.sin(t * 0.0007 * P.sp + P.p) * 1.4 + P.p); g.scale(0.35 + 0.65 * Math.abs(flip), 1);
+      g.globalAlpha = 0.18; g.drawImage(petalSprite('#1b4a44'), -r + 2 * s, -r + 3 * s, r * 2, r * 2);   // its shadow on the board
+      g.globalAlpha = 0.88; g.drawImage(petalSprite(P.c), -r, -r, r * 2, r * 2); g.restore();
+    }
+    g.restore();
+  }
+
+  // Rainbow: a few soft motes of coloured light drift over it (no sweeping sheen: Jimmy found it distracting).
+  function prismAnimate(g, N, t, o) {
+    const s = N / 512;
+    if (!st.motes) { const R = rng(o.seed); st.motes = Array.from({ length: 18 }, () => ({ x: R() * N, y: R() * N, h: R() * 360, p: R() * 7, v: 0.3 + R() })); }
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const M of st.motes) { const x = M.x + Math.sin(t * 0.00023 * M.v + M.p) * N * 0.05, y = M.y + Math.cos(t * 0.00019 * M.v + M.p) * N * 0.05, f = 0.35 + 0.35 * Math.sin(t * 0.0011 * M.v + M.p), r = 7 * s;
+      g.globalAlpha = f; g.drawImage(tinted(`hsl(${(M.h + t * 0.01) % 360}, 100%, 70%)`), x - r, y - r, r * 2, r * 2); }
+    g.restore();
+  }
+
+  // ---- More boards (2026-12-15): two classics, Marble and Ebony & Ivory ----
+  // Marble: each square is its own polished slab, white Carrara with grey veins and black Nero Marquina with white veins.
+  // Marble (v3): what makes polished marble read as real is (1) veins that are calcite-filled fractures, so they form a branching web
+  // (strongest in black Nero Marquina), alongside long flowing veins bent by the folding of the stone; (2) depth: the stone is
+  // translucent, so every vein has a sharp core inside a soft haze; (3) a softly clouded body with fine crystal grain.
+  function hash2(i, j, s) { let h = (i * 374761393 + j * 668265263 + s * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+  function crackNet(x, y, s, width) {   // fracture network: the edges between cells (Worley F2 - F1), each edge with its own strength
+    const xi = Math.floor(x), yi = Math.floor(y);
+    let f1 = 9, f2 = 9, a = 0, b = 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const cx = xi + di, cy = yi + dj, px = cx + hash2(cx, cy, s), py = cy + hash2(cx, cy, s + 1), d = Math.hypot(x - px, y - py), id = cx * 7919 + cy;
+      if (d < f1) { f2 = f1; b = a; f1 = d; a = id; } else if (d < f2) { f2 = d; b = id; }
+    }
+    const e = Math.max(0, 1 - (f2 - f1) / width), str = hash2(Math.min(a, b), Math.max(a, b), s + 2);
+    return e * e * (str < 0.35 ? 0 : Math.pow((str - 0.35) / 0.65, 1.3));   // about a third of the edges are not cracked at all; of the rest, most are faint and only a few strong
+  }
+  const MARBLE_STONE = {
+    //        body light / dark           vein core          flow, big cracks, fine cracks   haze  core
+    carrara: { a: [248, 247, 244], b: [206, 209, 215], v: [128, 132, 141], w: [0.85, 0.65, 0.45], halo: 0.55, core: 0.8, grain: 5, keep: 0.6 },
+    nero: { a: [30, 30, 33], b: [11, 11, 13], v: [226, 224, 218], w: [0.32, 1.25, 0.8], halo: 0.22, core: 0.95, grain: 4, keep: 0.4 }
+  };
+  // paints a marble field: pick(x, y) says which stone a pixel is and how its slab is cut ([stoneIndex, angle, offset]); returns a canvas
+  function marblePaint(N, seed, pick, stones, clip) {
+    const n1 = noise2(seed), n2 = noise2(seed + 3), n3 = noise2(seed + 9), k = 512 / N, R = rng(seed + 21);
+    const base = canvasOf(N), bg = base.getContext('2d'), bimg = bg.createImageData(N, N), bd = bimg.data;
+    const masks = stones.map(() => { const c = canvasOf(N); return { c, img: c.getContext('2d').createImageData(N, N) }; });
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const p = pick(x, y); if (!p) continue;
+      const [si, ang, off] = p, S = MARBLE_STONE[stones[si]], X = x * k, Y = y * k, i = (y * N + x) * 4;
+      const ca = Math.cos(ang), sa = Math.sin(ang), u = X * ca + Y * sa + off * 131, v = (Y * ca - X * sa) * 1.9 + off * 57;
+      // the folding of the stone bends everything
+      const wu = u + (fbm(n1, u * 0.0038, v * 0.0038, 2) - 0.5) * 150, wv = v + (fbm(n1, u * 0.0038 + 71, v * 0.0038 + 13, 2) - 0.5) * 150;
+      // long flowing veins: ridged noise, each finer octave only near a bigger vein, so they branch
+      let f = 0.0042, amp = 1, wt = 1, flow = 0;
+      for (let o = 0; o < 3; o++) {
+        const r = 1 - Math.abs(2 * n2(wu * f + o * 17.3, wv * f + o * 5.1) - 1);
+        flow += Math.pow(r, o ? 24 : 36) * amp * wt; wt *= Math.max(0, Math.min(1, (r - 0.55) * 2.6)); amp *= 0.6; f *= 2.3;
+      }
+      const fade = Math.max(0.25, Math.min(1, (fbm(n3, X * 0.004 + 400, Y * 0.004 + 90, 2) - 0.3) * 3));
+      // the fracture web: big cracks about a square across, a finer web inside them
+      // (the cracks wander and jag: a medium warp bends them, a fine one makes them ragged, and their width swells and thins)
+      const mu = wu + (fbm(n2, wu * 0.018 + 5, wv * 0.018, 2) - 0.5) * 38, mv = wv + (fbm(n2, wu * 0.018 + 50, wv * 0.018 + 9, 2) - 0.5) * 38;
+      const ju = (n3(mu * 0.09, mv * 0.09) - 0.5) * 7, jv = (n3(mu * 0.09 + 33, mv * 0.09) - 0.5) * 7, sw = n3(X * 0.012 + 70, Y * 0.012);
+      const big = crackNet((mu + ju) / 74, (mv + jv) / 74 * 0.6, seed + 40, 0.02 + 0.05 * sw), fine = crackNet((mu + ju * 1.4 + 300) / 23, (mv + jv * 1.4 + 90) / 23 * 0.7, seed + 50, 0.03 + 0.06 * sw);
+      // veins come and go along their length: strong for a stretch, then thinning to a faint thread, sometimes breaking up
+      const along = Math.pow(Math.max(0, Math.min(1, fbm(n3, X * 0.016 + 210, Y * 0.016 + 40, 2) * 1.7 - 0.2)), 1.1), patchy = 0.75 + 0.25 * n2(X * 0.25, Y * 0.25);
+      const vein = Math.min(1, (flow * fade * S.w[0] + big * S.w[1] + fine * S.w[2] * (0.4 + 0.6 * fade)) * (S.keep + (1 - S.keep) * along) * patchy);
+      // the body: soft clouds at two scales and fine crystal grain
+      const cl = fbm(n3, X * 0.006, Y * 0.006, 3) * 0.65 + fbm(n1, X * 0.02 + 900, Y * 0.02, 2) * 0.35, t = Math.max(0, Math.min(1, (cl - 0.26) * 1.9)), gr = (R() - 0.5) * S.grain;
+      for (let j = 0; j < 3; j++) bd[i + j] = S.a[j] + (S.b[j] - S.a[j]) * t + gr;
+      bd[i + 3] = 255;
+      const m = masks[si].img.data; m[i] = S.v[0]; m[i + 1] = S.v[1]; m[i + 2] = S.v[2]; m[i + 3] = vein * 255;
+    }
+    bg.putImageData(bimg, 0, 0);
+    // the veins go on in three layers: a wide soft haze deep in the stone, a softer middle, then the crisp core at the surface
+    const soft = (src, f) => { const w = Math.max(4, Math.round(N / f)), c = canvasOf(w), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, w); return c; };
+    masks.forEach((M, si) => {
+      const S = MARBLE_STONE[stones[si]];
+      M.c.getContext('2d').putImageData(M.img, 0, 0);
+      bg.save(); bg.imageSmoothingQuality = 'high'; if (clip) { bg.beginPath(); clip(bg, si); bg.clip(); }
+      bg.globalAlpha = S.halo; bg.drawImage(soft(soft(M.c, 40), 70), 0, 0, N, N);
+      bg.globalAlpha = S.halo * 0.8; bg.drawImage(soft(M.c, 160), 0, 0, N, N);
+      bg.globalAlpha = S.core * 0.55; bg.drawImage(soft(M.c, N / 1.7), 0, 0, N, N);   // the core itself slightly soft-edged: it sits just under the polish
+      bg.globalAlpha = S.core * 0.5; bg.drawImage(M.c, 0, 0);
+      bg.restore();
+    });
+    return base;
+  }
+  function marbleSurface(N, o) {
+    const q = N / 8, s = N / 512, R = rng(o.seed + 7), slab = [];
+    for (let i = 0; i < 64; i++) slab.push([0.6 + (R() - 0.5) * 0.8, R() * 30]);   // each square cut from its own part of the block, veins running roughly one way
+    const M = Math.min(N, 900), qm = M / 8;   // (painted at up to 900 px, then laid on the full-size board: still sharper than the screen shows, and twice as quick)
+    const art = marblePaint(M, o.seed, (x, y) => { const r = Math.min(7, (y / qm) | 0), cc = Math.min(7, (x / qm) | 0), sl = slab[r * 8 + cc]; return [(r + cc) % 2, sl[0], sl[1]]; }, ['carrara', 'nero'], (g, si) => { for (let r = 0; r < 8; r++) for (let cc = 0; cc < 8; cc++) if ((r + cc) % 2 === si) g.rect(cc * qm, r * qm, qm, qm); });
+    const c = canvasOf(N), g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high'; g.drawImage(art, 0, 0, N, N);
+    // fine joints between the slabs, each catching a little light along its top and left edge
+    for (let r = 0; r < 8; r++) for (let cc = 0; cc < 8; cc++) {
+      const x0 = cc * q, y0 = r * q;
+      g.fillStyle = 'rgba(0, 0, 0, 0.22)'; g.fillRect(x0, y0 + q - 0.9 * s, q, 0.9 * s); g.fillRect(x0 + q - 0.9 * s, y0, 0.9 * s, q);
+      g.fillStyle = 'rgba(255, 255, 255, 0.12)'; g.fillRect(x0, y0, q, 0.7 * s); g.fillRect(x0, y0, 0.7 * s, q);
+    }
+    // polish: a broad soft reflection of a window across the top left, then the usual sheen
+    const gr = g.createLinearGradient(0, 0, N * 0.9, N * 0.9);
+    gr.addColorStop(0, 'rgba(255, 255, 255, 0)'); gr.addColorStop(0.22, 'rgba(255, 255, 255, 0.06)'); gr.addColorStop(0.36, 'rgba(255, 255, 255, 0)'); gr.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    g.fillStyle = gr; g.fillRect(0, 0, N, N);
+    finish(g, N, 0.08, 0.12);
+    return c;
+  }
+  function marbleFrame(N, o, band) {   // a rim of Nero Marquina, the veins running along each rail
+    const c = marblePaint(N, o.seed + 50, (x, y) => {
+      if (x > band && y > band && x < N - 1 - band && y < N - 1 - band) return false;   // (only the rim shows)
+      return [0, Math.min(x, N - 1 - x) < Math.min(y, N - 1 - y) ? 1.57 : 0, 3];
+    }, ['nero']);
+    finish(c.getContext('2d'), N, 0.14, 0.1);
+    return c;
+  }
+
+  // Ebony & Ivory: polished ebony with its fine dark grain, creamy ivory with faint growth lines, and a gold-leaf line round the squares.
+  function ivorySurface(N, o) {
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, q = N / 8, k = 512 / N, s = N / 512;
+    const W = woodNoise(o.seed), n1 = noise2(o.seed + 4), n2 = noise2(o.seed + 5), E = [[58, 44, 38], [10, 8, 8]];
+    for (let y = 0; y < N; y++) {
+      const r = Math.min(7, Math.floor(y / q));
+      for (let x = 0; x < N; x++) {
+        const cc = Math.min(7, Math.floor(x / q)), i = (y * N + x) * 4, X = x * k, Y = y * k;
+        if ((r + cc) % 2 === 0) {   // ivory: warm cream, a soft cloud, very fine lines running across each piece
+          const cl = fbm(n1, X * 0.01 + cc * 9, Y * 0.01 + r * 7, 3), line = n2(X * 0.05 + cc * 50, Y * 2.2 + r * 40), t = cl * 0.8 + (line - 0.5) * 0.12;
+          d[i] = 246 - t * 22; d[i + 1] = 236 - t * 26; d[i + 2] = 212 - t * 34;
+        } else {                    // ebony: almost black, streaks of brown-black grain running the length of each piece
+          const vert = (r + cc) % 4 === 1, t = woodTone(W, (vert ? X : Y) * 1.4 + cc * 300 + r * 170, (vert ? Y : X) * 0.6, 1.6, 0.6);
+          d[i] = E[0][0] + (E[1][0] - E[0][0]) * t; d[i + 1] = E[0][1] + (E[1][1] - E[0][1]) * t; d[i + 2] = E[0][2] + (E[1][2] - E[0][2]) * t;
+        }
+        d[i + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    for (let r = 0; r < 8; r++) for (let cc = 0; cc < 8; cc++) {   // each piece set in with a hairline joint
+      const x0 = cc * q, y0 = r * q;
+      g.fillStyle = 'rgba(30, 18, 8, 0.22)'; g.fillRect(x0, y0 + q - 0.7 * s, q, 0.7 * s); g.fillRect(x0 + q - 0.7 * s, y0, 0.7 * s, q);
+    }
+    finish(g, N, 0.12, 0.1);
+    return c;
+  }
+  function ivoryFrame(N, o, band) {
+    const c = woodFrame(N, { seed: o.seed + 9, frame: ['#3a2c25', '#0c0908'] }, band), g = c.getContext('2d'), s = N / 512;
+    // the gold-leaf fillet just outside the squares
+    const inset = (band - 2) * 0.5 - 2.2 * s, gr = g.createLinearGradient(0, 0, N, N);   // (the squares start half-way into the band)
+    gr.addColorStop(0, '#f4dc94'); gr.addColorStop(0.35, '#b98b33'); gr.addColorStop(0.6, '#f0d288'); gr.addColorStop(1, '#8f6624');
+    g.strokeStyle = gr; g.lineWidth = 2 * s; g.strokeRect(inset, inset, N - inset * 2, N - inset * 2);
+    g.strokeStyle = 'rgba(244, 220, 148, 0.5)'; g.lineWidth = 0.7 * s; g.strokeRect(inset - 3.2 * s, inset - 3.2 * s, N - (inset - 3.2 * s) * 2, N - (inset - 3.2 * s) * 2);
+    return c;
+  }
+
+  // Their Immersive scenes
+  function marbleScene(N, o) {   // a wall of Nero Marquina
+    const c = marblePaint(N, o.seed + 60, () => [0, 0.7, 5], ['nero']);
+    vign(c.getContext('2d'), N, 0.5, 0.2);
+    return c;
+  }
+  function ivoryScene(N, o) {   // the dark ebony table it stands on, lit warmly from above
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, k = 512 / N, W = woodNoise(o.seed + 70);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const t = woodTone(W, y * k * 0.8, x * k * 0.4, 1.4, 0.8), i = (y * N + x) * 4;
+      d[i] = 52 - 38 * t; d[i + 1] = 38 - 28 * t; d[i + 2] = 30 - 22 * t; d[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    const gr = g.createRadialGradient(N * 0.5, N * 0.42, 0, N * 0.5, N * 0.42, N * 0.6); gr.addColorStop(0, 'rgba(255, 214, 150, 0.16)'); gr.addColorStop(1, 'rgba(255, 214, 150, 0)');
+    g.fillStyle = gr; g.fillRect(0, 0, N, N); vign(g, N, 0.6, 0.15);
+    return c;
+  }
+
+  const KINDS = {
+    wood: { surface: woodSurface, frame: woodFrame },
+    vinyl: { surface: vinylSurface, frame: vinylFrame },
+    neon: { surface: neonSurface, animate: neonAnimate },
+    marble: { surface: marbleSurface, frame: marbleFrame },
+    ivory: { surface: ivorySurface, frame: ivoryFrame },
+    // the original boards: laid over the squares
+    aurora: { overlay: 'screen', surface: blank, animate: auroraAnimate },
+    nebula: { overlay: 'screen', surface: nebulaSurface, animate: starsAnimate },
+    wind: { overlay: 'screen', surface: blank, animate: coronaAnimate },
+    ice: { surface: iceSurface, frame: iceFrame, animate: iceAnimate },
+    lava: { surface: lavaLayers, frame: lavaFrame, animate: lavaAnimate },
+    abyss: { surface: abyssSurface, animate: abyssAnimate },
+    petals: { overlay: 'normal', surface: blank, animate: petalsAnimate },
+    prism: { overlay: 'screen', surface: blank, animate: prismAnimate }
+  };
+
+  // ---- Immersive mode (2026-12-15): each board's world carried out over the whole screen, behind the board ----
+  // The scene is drawn at low resolution and shown softly blurred (depth of field), so the sharp board stands out.
+  // Its own state (sst) and surface; the board's animators are reused by swapping st/surf in while it draws.
+  const vgrad = (g, N, stops) => { const gr = g.createLinearGradient(0, 0, 0, N); stops.forEach(([p, c]) => gr.addColorStop(p, c)); g.fillStyle = gr; g.fillRect(0, 0, N, N); };
+  const vign = (g, N, a, r0 = 0.3) => { const gr = g.createRadialGradient(N / 2, N / 2, N * r0, N / 2, N / 2, N * 0.75); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(0,0,0,${a})`); g.fillStyle = gr; g.fillRect(0, 0, N, N); };
+  const blob = (g, x, y, r, col) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
+
+  function auroraScene(N, o) {   // polar night over a dark pine ridge
+    const c = canvasOf(N), g = c.getContext('2d'), R = rng(o.seed + 40), n = noise2(o.seed + 40), s = N / 512;
+    vgrad(g, N, [[0, '#01030a'], [0.5, '#041427'], [0.78, '#0a2c3c'], [1, '#02070d']]);
+    for (let i = 0; i < 320; i++) { const y = R() * N * 0.75; g.globalAlpha = (0.2 + R() * 0.6) * (1 - y / N); g.fillStyle = '#fff'; g.beginPath(); g.arc(R() * N, y, (0.4 + R() * R()) * s, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+    const ridge = (x) => N * (0.8 - 0.09 * fbm(n, x / N * 5, 0.5, 4) - 0.03 * Math.sin(x / N * 3.1));
+    g.fillStyle = '#02060b'; g.beginPath(); g.moveTo(0, N);
+    for (let x = 0; x <= N; x += 2) g.lineTo(x, ridge(x));
+    g.lineTo(N, N); g.fill();
+    for (let x = 0; x < N; x += N / 140 * (0.5 + R())) {   // pines along the ridge
+      const y = ridge(x) + 2 * s, h = N * (0.018 + R() * 0.03), w = h * 0.32;
+      g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + w, y); g.lineTo(x - w, y); g.fill();
+    }
+    g.strokeStyle = 'rgba(110, 230, 190, 0.18)'; g.lineWidth = 1.2 * s; g.beginPath();   // the aurora's light on the snowy crest
+    for (let x = 0; x <= N; x += 2) x ? g.lineTo(x, ridge(x)) : g.moveTo(x, ridge(x)); g.stroke();
+    return c;
+  }
+  function nebulaScene(N, o) {
+    const c = canvasOf(N), g = c.getContext('2d');
+    vgrad(g, N, [[0, '#06041c'], [0.5, '#0c0728'], [1, '#03020f']]);
+    g.drawImage(nebulaSurface(N, o), 0, 0); g.globalAlpha = 0.8; g.drawImage(nebulaSurface(N, { seed: o.seed + 50 }), 0, 0); g.globalAlpha = 1;
+    return c;
+  }
+  function windScene(N) {
+    const c = canvasOf(N), g = c.getContext('2d'), gr = g.createRadialGradient(-0.16 * N, -0.16 * N, 0, -0.16 * N, -0.16 * N, N * 1.5);
+    gr.addColorStop(0, '#4a1c06'); gr.addColorStop(0.35, '#1d0904'); gr.addColorStop(1, '#050101'); g.fillStyle = gr; g.fillRect(0, 0, N, N);
+    return c;
+  }
+  function iceScene(N, o) {   // looking into a glacier: deep blue ice with pale veils and old fractures
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, k = 512 / N, n1 = noise2(o.seed + 60), n2 = noise2(o.seed + 61), R = rng(o.seed + 62), s = N / 512;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const m = fbm(n1, x * k * 0.006, y * k * 0.006, 4), st2 = fbm(n2, x * k * 0.003 + y * k * 0.01, y * k * 0.003, 3), t = Math.max(0, Math.min(1, m * 1.3 - 0.2 + (y / N) * 0.25)), w = Math.max(0, st2 - 0.55) * 1.6, i = (y * N + x) * 4;
+      d[i] = 30 + 80 * (1 - t) + 120 * w; d[i + 1] = 96 + 100 * (1 - t) + 70 * w; d[i + 2] = 150 + 80 * (1 - t) + 40 * w; d[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    for (let f = 0; f < 9; f++) {   // fractures deep in the ice
+      let x = R() * N, y = R() * N, a = R() * Math.PI; g.strokeStyle = 'rgba(200, 240, 255, 0.22)'; g.lineWidth = (0.8 + R()) * s; g.beginPath(); g.moveTo(x, y);
+      for (let j = 0; j < 14; j++) { a += (R() - 0.5) * 0.35; x += Math.cos(a) * N * 0.025; y += Math.sin(a) * N * 0.025; g.lineTo(x, y); } g.stroke();
+    }
+    const gr = g.createLinearGradient(0, 0, 0, N); gr.addColorStop(0, 'rgba(210, 240, 255, 0.18)'); gr.addColorStop(0.5, 'rgba(210, 240, 255, 0)'); g.fillStyle = gr; g.fillRect(0, 0, N, N);
+    return c;
+  }
+  function lavaScene(N, o) {   // a field of cooled basalt with lava showing through its cracks
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, hot = canvasOf(N), hg = hot.getContext('2d'), himg = hg.createImageData(N, N), hd = himg.data;
+    const k = 512 / N, n1 = noise2(o.seed + 70), n3 = noise2(o.seed + 71);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const m = fbm(n1, x * k * 0.012, y * k * 0.012, 4), ridge = 1 - Math.abs(2 * fbm(n3, x * k * 0.006, y * k * 0.006, 4) - 1), i = (y * N + x) * 4;
+      const heat = ridge > 0.93 ? Math.min(1, (ridge - 0.93) / 0.04) : 0, near = Math.max(0, ridge - 0.8) * 3;
+      d[i] = 26 + 22 * m + 120 * near * near + 140 * heat; d[i + 1] = 17 + 14 * m + 30 * near * near + 40 * heat; d[i + 2] = 15 + 10 * m + 8 * near; d[i + 3] = 255;
+      hd[i] = 255; hd[i + 1] = 120 + 120 * heat; hd[i + 2] = 40 + 80 * heat * heat; hd[i + 3] = 255 * heat;
+    }
+    g.putImageData(img, 0, 0); hg.putImageData(himg, 0, 0); vign(g, N, 0.45);
+    c.hot = hot; return c;
+  }
+  function abyssScene(N, o) {
+    const c = canvasOf(N), g = c.getContext('2d'), R = rng(o.seed + 80);
+    vgrad(g, N, [[0, '#0a4a66'], [0.3, '#04283e'], [0.7, '#020f1d'], [1, '#01050b']]);
+    for (let i = 0; i < 14; i++) blob(g, R() * N, N * (0.3 + R() * 0.7), N * (0.1 + R() * 0.2), 'rgba(0, 4, 10, 0.35)');
+    return c;
+  }
+  function petalsScene(N, o) {   // a garden at dusk, out of focus: soft leaves and blossom
+    const c = canvasOf(N), g = c.getContext('2d'), R = rng(o.seed + 90);
+    vgrad(g, N, [[0, '#18463a'], [0.6, '#0c2c24'], [1, '#061712']]);
+    for (let i = 0; i < 40; i++) blob(g, R() * N, R() * N, N * (0.05 + R() * 0.12), `rgba(${20 + R() * 30 | 0}, ${70 + R() * 50 | 0}, ${45 + R() * 30 | 0}, 0.5)`);
+    const cols = ['255, 160, 205', '255, 205, 225', '255, 225, 170', '245, 190, 255', '255, 255, 255'];
+    for (let i = 0; i < 46; i++) blob(g, R() * N, R() * N, N * (0.012 + R() * 0.04), `rgba(${cols[Math.floor(R() * 5)]}, ${0.25 + R() * 0.4})`);
+    vign(g, N, 0.4);
+    return c;
+  }
+  function prismScene(N) {
+    const c = canvasOf(N), g = c.getContext('2d');
+    g.fillStyle = '#0f0a20'; g.fillRect(0, 0, N, N);
+    const gr = g.createLinearGradient(0, 0, N, N);
+    ['#ff4a4a', '#ff8437', '#ffde5a', '#5df78e', '#58e8ff', '#5c8cff', '#ba6cff'].forEach((h, i) => gr.addColorStop(i / 6, h));
+    g.globalAlpha = 0.28; g.fillStyle = gr; g.fillRect(0, 0, N, N); g.globalAlpha = 1; vign(g, N, 0.55, 0.2);
+    return c;
+  }
+  function woodScene(N, o) {   // the table the board sits on: long walnut planks
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, k = 512 / N, W = woodNoise(o.seed + 90), P = o.frame.map(hex), ph = N / 5;
+    for (let y = 0; y < N; y++) {
+      const plank = Math.floor(y / ph), seam = y - plank * ph < 1.5 * N / 512;
+      for (let x = 0; x < N; x++) {
+        const t = woodTone(W, y * k + plank * 300, x * k * 0.5 + plank * 1700, 1.1, 1), i = (y * N + x) * 4, f = seam ? 0.45 : 1;
+        d[i] = (P[0][0] + (P[1][0] - P[0][0]) * t) * f; d[i + 1] = (P[0][1] + (P[1][1] - P[0][1]) * t) * f; d[i + 2] = (P[0][2] + (P[1][2] - P[0][2]) * t) * f; d[i + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0); vign(g, N, 0.6, 0.15);
+    const gr = g.createRadialGradient(N * 0.45, N * 0.4, 0, N * 0.45, N * 0.4, N * 0.6); gr.addColorStop(0, 'rgba(255, 210, 150, 0.12)'); gr.addColorStop(1, 'rgba(255, 210, 150, 0)'); g.fillStyle = gr; g.fillRect(0, 0, N, N);
+    return c;
+  }
+  function feltScene(N, o) {   // a club table: deep green baize
+    const c = canvasOf(N), g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, k = 512 / N, n1 = noise2(o.seed + 95), n2 = noise2(o.seed + 96);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const m = 1 + (n1(x * k * 1.3, y * k * 1.3) - 0.5) * 0.14 + (fbm(n2, x * k * 0.01, y * k * 0.01, 3) - 0.5) * 0.12, i = (y * N + x) * 4;
+      d[i] = 30 * m; d[i + 1] = 62 * m; d[i + 2] = 44 * m; d[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0); vign(g, N, 0.55, 0.2);
+    return c;
+  }
+  function synthScene(N, o) {   // a synthwave sunset: striped sun, purple hills, and the grid floor (drawn moving by synthAnimate)
+    const c = canvasOf(N), g = c.getContext('2d'), H = N * 0.56, s = N / 512, n = noise2(o.seed + 7);
+    vgrad(g, N, [[0, '#04020e'], [0.35, '#160636'], [0.56, '#4a0f5a'], [0.5601, '#06020f'], [1, '#03010a']]);
+    const sx = N / 2, sy = H - N * 0.02, sr = N * 0.17, sg = g.createLinearGradient(0, sy - sr, 0, sy + sr);
+    sg.addColorStop(0, '#ffd36b'); sg.addColorStop(0.5, '#ff5fa2'); sg.addColorStop(1, '#b02cff');
+    g.save(); g.beginPath(); g.rect(0, 0, N, H); g.clip();
+    g.shadowColor = '#ff4fb8'; g.shadowBlur = 40 * s; g.fillStyle = sg; g.beginPath(); g.arc(sx, sy, sr, 0, 7); g.fill(); g.shadowBlur = 0;
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 7; i++) { const y = sy - sr * 0.05 + i * sr * 0.16, h = sr * (0.02 + i * 0.012); g.fillRect(sx - sr, y, sr * 2, h); }
+    g.globalCompositeOperation = 'source-over';
+    for (const [amp, col, off] of [[0.07, '#2a0a45', 0], [0.045, '#170530', 9]]) {   // two rows of hills
+      g.fillStyle = col; g.beginPath(); g.moveTo(0, H);
+      for (let x = 0; x <= N; x += 3) g.lineTo(x, H - N * amp * fbm(n, x / N * 4 + off, off, 3) * (0.4 + 1.2 * Math.abs(x / N - 0.5)));
+      g.lineTo(N, H); g.fill();
+    }
+    g.restore();
+    const hz = g.createLinearGradient(0, H - N * 0.03, 0, H + N * 0.05); hz.addColorStop(0, 'rgba(255, 79, 184, 0)'); hz.addColorStop(0.4, 'rgba(255, 79, 184, 0.5)'); hz.addColorStop(1, 'rgba(255, 79, 184, 0)');
+    g.fillStyle = hz; g.fillRect(0, H - N * 0.03, N, N * 0.08);
+    return c;
+  }
+  function synthAnimate(g, N, t, o) {
+    const H = N * 0.56, s = N / 512, cx = N / 2, [r1, g1, b1] = hex(o.top), [r2, g2, b2] = hex(o.bottom);
+    g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    g.shadowBlur = 8 * s;
+    for (let i = -14; i <= 14; i++) {   // lines running to the vanishing point
+      g.strokeStyle = `rgba(${r2}, ${g2}, ${b2}, 0.55)`; g.shadowColor = `rgb(${r2}, ${g2}, ${b2})`; g.lineWidth = 1.2 * s;
+      g.beginPath(); g.moveTo(cx + i * N * 0.012, H); g.lineTo(cx + i * N * 0.16, N); g.stroke();
+    }
+    const u = (t * 0.00005) % 1;   // cross lines gliding slowly towards us
+    for (let j = 0; j < 14; j++) {
+      const z = (j + 1 - u) / 14, y = H + (N - H) * Math.pow(1 - z, 2.4), a = Math.min(1, (y - H) / (N * 0.05));
+      const mix = (y - H) / (N - H), R = r1 + (r2 - r1) * mix | 0, G = g1 + (g2 - g1) * mix | 0, B = b1 + (b2 - b1) * mix | 0;
+      g.strokeStyle = `rgba(${R}, ${G}, ${B}, ${0.6 * a})`; g.shadowColor = `rgb(${R}, ${G}, ${B})`; g.lineWidth = (0.6 + 1.4 * mix) * s;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(N, y); g.stroke();
+    }
+    g.restore();
+  }
+  const SCENES = {
+    aurora: { surface: auroraScene, animate: auroraAnimate },
+    nebula: { surface: nebulaScene, animate: starsAnimate },
+    wind: { surface: windScene, animate: coronaAnimate },
+    ice: { surface: iceScene, animate: iceAnimate },
+    lava: { surface: lavaScene, animate: lavaAnimate },
+    abyss: { surface: abyssScene, animate: abyssAnimate },
+    petals: { surface: petalsScene, animate: petalsAnimate },
+    prism: { surface: prismScene, animate: prismAnimate },
+    wood: { surface: woodScene },
+    vinyl: { surface: feltScene },
+    neon: { surface: synthScene, animate: synthAnimate },
+    marble: { surface: marbleScene },
+    ivory: { surface: ivoryScene }
+  };
+  let sc = null, sctx = null, sceneOn = false, sceneSurf = null, sst = {}, sceneTimer = 0;
+  function sceneSetup() {
+    if (!sceneOn || !spec || !SCENES[spec.kind]) { sceneSurf = null; return; }
+    if (!sc) {
+      const wrap = document.createElement('div'); wrap.id = 'scene'; wrap.setAttribute('aria-hidden', 'true');
+      sc = document.createElement('canvas'); wrap.appendChild(sc); document.body.prepend(wrap); sctx = sc.getContext('2d');
+      window.addEventListener('resize', () => { clearTimeout(sceneTimer); sceneTimer = setTimeout(() => { if (sceneOn) render(); }, 160); });
+    }
+    const M = Math.max(256, Math.min(1000, Math.round(Math.max(window.innerWidth, window.innerHeight) * 0.7))), P = Math.min(640, M);
+    if (sc.width !== M) { sc.width = sc.height = M; sst = {}; }
+    sceneSurf = cached(`scene|${spec.kind}|${spec.seed}|${P}`, () => SCENES[spec.kind].surface(P, spec));
+  }
+  function drawScene(t, still) {
+    if (!sceneSurf) return;
+    const M = sc.width, A = SCENES[spec.kind].animate;
+    sctx.clearRect(0, 0, M, M); sctx.drawImage(sceneSurf, 0, 0, M, M);
+    if (!A) return;
+    const keepSt = st, keepSurf = surf;
+    st = still ? {} : sst; surf = sceneSurf;
+    try { A(sctx, M, still ? 20000 : t, spec); } finally { if (!still) sst = st; st = keepSt; surf = keepSurf; }
+  }
+  function scene(on) { sceneOn = !!on; sst = {}; render(); }
+
+
+  function mount() {
+    const board = document.getElementById('board');
+    if (!board) return;
+    if (!cv) {
+      cv = document.createElement('canvas'); cv.id = 'board-art'; cv.setAttribute('aria-hidden', 'true'); ctx = cv.getContext('2d');
+      if (window.ResizeObserver) { ro = new ResizeObserver(() => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => render(), 140); }); ro.observe(cv); }
+    }
+    if (cv.parentNode !== board) { board.prepend(cv); render(); }
+  }
+  const pixelSize = (el, cap) => Math.max(64, Math.min(cap, Math.round(el.clientWidth * Math.min(2, window.devicePixelRatio || 1))));
+
+  function render() {
+    cancelAnimationFrame(raf); raf = 0;
+    sceneSetup();
+    const board = document.getElementById('board');
+    if (!cv || !board) { if (sceneSurf) drawScene(performance.now(), true); return; }
+    if (!spec || !cv.clientWidth) { if (!spec) { cv.width = cv.height = 1; surf = null; } return; }
+    const N = pixelSize(cv, 1400), K = KINDS[spec.kind];
+    if (cv.width !== N || cv.height !== N) { cv.width = cv.height = N; }
+    if (!surf || surf.width !== N || surf.key !== spec.kind) { surf = cached(`${spec.kind}|${spec.seed}|${N}`, () => K.surface(N, spec)); surf.key = spec.kind; }
+    if (K.frame) {
+      const F = pixelSize(board, 1200), band = Math.ceil(F * 16 / Math.max(1, board.clientWidth)) + 2;
+      const url = cached(`${spec.kind}|${spec.seed}|${F}|frame`, () => K.frame(F, spec, band).toDataURL('image/jpeg', 0.92));
+      board.style.setProperty('--board-art-frame', `url("${url}") center / 100% 100% no-repeat`);
+    } else board.style.removeProperty('--board-art-frame');
+    frame(performance.now(), true);
+  }
+  function frame(t, force) {
+    if (!spec || !surf) { if (sceneSurf && force) drawScene(t, true); return; }
+    const K = KINDS[spec.kind], still = reduceMotion(), moving = K.animate && !still, sceneMoving = !!sceneSurf && !!SCENES[spec.kind].animate && !still;
+    if (force || t - lastFrame >= 33) {
+      lastFrame = t;
+      ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(surf, 0, 0);
+      if (moving) K.animate(ctx, cv.width, t, spec);
+      else if (K.animate && K.overlay) { st = {}; K.animate(ctx, cv.width, 20000, spec); }   // (reduced motion: one still frame)
+      if (sceneSurf && (force || sceneMoving)) drawScene(t, still);
+    }
+    if (moving || sceneMoving) raf = requestAnimationFrame((n) => frame(n));
+  }
+
+  // art: the theme's art spec (or none), from applyBoardTheme
+  function set(art) {
+    spec = art || null; surf = null; st = {}; sst = {};
+    const board = document.getElementById('board'), K = spec && KINDS[spec.kind];
+    if (board) { board.classList.toggle('has-art', !!K && !K.overlay); board.classList.toggle('has-fx', !!K && !!K.overlay); }
+    mount();
+    if (cv) cv.style.mixBlendMode = K && K.overlay ? K.overlay : '';
+    render();
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && spec) render(); else cancelAnimationFrame(raf); });
+  return { set, mount, render, scene };
+})();
+const CPU_TAUNT_START_MS = 11000;
+const CPU_TAUNT_STAGE_TWO_MS = 26000;
+const CPU_TAUNT_STAGE_THREE_MS = 45000;
+const CPU_TAUNT_REPEAT_MS = 22000;
+const CPU_CHAT_DURATION_MS = 7500;
+// Minimum time between lines he starts on his own, so he doesn't pull focus from the game.
+const CPU_CHATTER_GAP_MS = 13000;   // general chatter, thinking lines, slow-turn taunts
+const CPU_COMMENT_GAP_MS = 6000;   // comments on the move that was just played
 const CPU_SIGNATURE_CHANCE = 0.09;
 const CHECKMATE_CELEBRATION_MS = 3000;
 
 const CPU_PERSONA_LINES = {
-  thinking: ['SCANNING LINES', 'EVALUATING TACTICS', 'CHECKING THREATS', 'CALCULATING...', 'RUNNING TREE SEARCH', 'TESTING CANDIDATES', 'PRUNING BAD LINES'],
-  good: ['NICE MOVE.', 'YOU SAW THAT.', 'SOLID PLAY.', 'STRONG POSITION.', 'OKAY, THAT WAS CLEAN.', 'GOOD TEMPO.', 'THAT IMPROVES YOUR SHAPE.'],
-  taunt: ['IS THAT YOUR PLAN?', 'PRESSURE INCOMING.', 'I SEE A TACTIC.', 'YOUR KING LOOKS NERVOUS.', 'CLOCK IS TICKING...', 'YOU CAN DO BETTER THAN THAT.', 'I LIKE YOUR CONFIDENCE.', 'ARE YOU SURE ABOUT THAT SQUARE?', 'WHOSE KING IS SAFER RIGHT NOW?', 'DO YOU SEE WHAT HAPPENS NEXT?', 'IS THIS THE MOVE YOU TRUST?', 'WAS THAT PREP OR PANIC?', 'ARE WE CALCULATING OR HOPING?', 'HOW MANY THREATS DID YOU COUNT?', 'YOU FEEL THAT PRESSURE YET?'],
-  cocky: ['I HAVE THREE REPLIES ALREADY.', 'I CAN WAIT. THIS POSITION LIKES ME.', 'YOU CAN FEEL THE PRESSURE, RIGHT?', 'I AM ENJOYING THIS. YOU LOOK UNDECIDED.', 'THIS BOARD IS STARTING TO AGREE WITH ME.', 'I BROUGHT EXTRA CONFIDENCE TODAY.', 'SHOULD I PLAY FAST OR JUST WIN PRETTY?', 'DO YOU WANT THE TACTICAL VERSION OR THE CLEAN VERSION?', 'IS IT STILL YOUR PLAN IF I SAW IT TEN MOVES AGO?', 'ARE YOU TRYING TO TRICK ME OR YOURSELF?', 'DOES THIS LOOK EQUAL TO YOU?', 'READY FOR THE PART WHERE IT GETS UNCOMFORTABLE?'],
-  opening: ['OPENING THEORY MODE.', 'DEVELOPMENT FIRST. TACTICS SOON.', 'I LIKE THIS OPENING SHAPE.', 'BOOK MOVES ARE WARMING UP.', 'CENTER FIRST. DRAMA LATER.'],
-  middlegame: ['MIDDLEGAME TIME. TACTICS EVERYWHERE.', 'NOW THE BOARD GETS SHARP.', 'THIS IS WHERE PLANS MATTER.', 'COMPLICATIONS ONLINE.', 'TIME TO CALCULATE OR REGRET.'],
-  endgame: ['ENDGAME ACTIVATED.', 'FEWER PIECES. CLEANER CALCULATION.', 'THIS ENDGAME IS MY COMFORT ZONE.', 'KING ACTIVITY MATTERS NOW.', 'PRECISION PHASE.'],
-  strong: ['THAT WAS SHARP. RESPECT.', 'GOOD IDEA. I SEE IT.', 'NICE FIND.', 'THAT WAS A REAL MOVE.', 'YOU SPOTTED SOMETHING THERE.', 'THAT ONE HAD TEETH.', 'YOU FOUND THE BEST PRACTICAL TRY.'],
-  blunder: ['THAT DROP HURT.', 'YOU JUST GAVE ME SOMETHING.', 'I WILL TAKE THAT, THANK YOU.', 'FREE MATERIAL ACCEPTED.', 'THAT WAS EXPENSIVE.', 'DID YOU MEAN TO HANG THAT?', 'THAT PIECE WAS DEFENDED BY VIBES ONLY.', 'WAS THAT A GAMBIT OR A DONATION?'],
-  checkGiven: ['CHECK. STAY ALERT.', 'CHECK. FIND THE ONLY MOVE.', 'KING UNDER PRESSURE.', 'CHECK. ANSWER PRECISELY.', 'ROYAL ALARM.', 'CHECK. DID YOU PREP THAT LINE?', 'CHECK. HOW MANY ESCAPES DO YOU SEE?'],
-  checkTaken: ['OH, NICE CHECK.', 'YOU FOUND A CHECK. GOOD EYES.', 'FORCING MOVE. I SEE IT.', 'CLEAN CHECK. RESPECT.', 'THAT WAS TIMELY.', 'GOOD CHECK. WAS THAT THE IDEA?', 'CHECK RECEIVED. NOW WHAT IS YOUR FOLLOW-UP?'],
-  capture: ['MATERIAL COLLECTED.', 'TRADE ACCEPTED.', 'THANKS FOR THE PIECE.', 'EXCHANGE COMPLETE.', 'SIMPLIFYING WITH PURPOSE.', 'TAKE, TAKE, AND IMPROVE.', 'DO YOU WANT THAT PIECE BACK?'],
-  promotion: ['PROMOTION INCOMING. THAT IS SERIOUS.', 'QUEEN TIME. THIS JUST GOT SPICY.', 'NEW PIECE ON THE BOARD.', 'PAWN DREAM ACHIEVED.', 'UPGRADE COMPLETE.'],
-  fork: ['DOUBLE ATTACK ONLINE.', 'TWO THREATS, ONE MOVE.', 'FORK DETECTED. PICK YOUR POISON.', 'MULTI-THREAT MODE.', 'SPLIT DEFENSE TIME.', 'WHICH ONE ARE YOU SAVING?', 'CAN YOU DEFEND BOTH?', 'FORKS FEEL UNFAIR, DON\'T THEY?'],
-  memoryPawn: ['ANOTHER PAWN PUSH? BOLD.', 'YOU REALLY TRUST YOUR PAWNS.', 'PAWNS AGAIN. I NOTICED.', 'PAWN STORM CONTINUES.', 'YOU LOVE PAWN LEVERS.'],
-  memoryKnight: ['KNIGHTS AGAIN? I LIKE YOUR STYLE.', 'ANOTHER KNIGHT HOP. NOTED.', 'YOU AND THAT KNIGHT ARE CLOSE.', 'THE KNIGHT TOUR CONTINUES.', 'MORE KNIGHT MANEUVERS.'],
-  slow1: ['TAKE YOUR TIME.', 'NO RUSH. I AM COMFORTABLE HERE.', 'I CAN WAIT.', 'I HAVE PATIENCE.', 'ENJOYING THE SILENCE?', 'NEED A HINT OR A MINUTE?', 'STILL DECIDING?'],
-  slow2: ['STILL THINKING? I ALREADY PICKED MINE.', 'THIS CLOCK FAVORS ME.', 'I CAN SEE THE HESITATION.', 'DEEP TANK MODE, HUH?', 'YOU ARE LOOKING FOR MIRACLES.', 'HOW LONG UNTIL YOU SEE IT?', 'DO YOU FEEL THE POSITION SLIPPING?', 'SHOULD I START A TIMER FOR THE TIMER?'],
-  slow3: ['DEEP THINK. SAME RESULT.', 'LONGER YOU THINK, HAPPIER I GET.', 'I BROUGHT SNACKS FOR THIS TURN.', 'I CAN DO THIS ALL DAY.', 'THE POSITION IS NOT GETTING EASIER.', 'STILL SEARCHING FOR A SAVE?', 'WANT TO CALL THIS A STRATEGIC PAUSE?', 'IS THIS WHERE THE BLUNDER HAPPENS?'],
-  signature: ['I DO NOT BLUNDER. I CURATE CHAOS.', 'I PLAY FAST BECAUSE I ALREADY SAW THIS ENDING.', 'CALL IT CONFIDENCE. YOU CAN CALL IT TROUBLE.', 'I TURN PRESSURE INTO POINTS.', 'CALM HANDS. SHARP LINES.', 'I MAKE TACTICS LOOK INEVITABLE.', 'I DO NOT GUESS. I VERIFY.', 'I AM NOT LUCKY. I AM PREPARED.'],
-  win: ['CHECKMATE. GOOD BATTLE.', 'WELL PLAYED.', 'ANALYSIS COMPLETE. I WON.', 'GG. THAT WAS CLEAN.', 'MATCH FILED UNDER: SUCCESS.'],
-  lose: ['GG. YOU FOUND IT.', 'IMPROVED OPPONENT DETECTED.', 'NICE CONVERSION.', 'WELL EARNED.', 'YOU OUTPLAYED ME THAT ROUND.']
+  thinking: ["HANG ON.", "LET ME LOOK AT THIS.", "GIVE ME A SECOND.", "HMM.", "ONE MOMENT.", "I HAVE AN IDEA. MAYBE."],
+  good: ["GOOD MOVE.", "YEAH, THAT WAS RIGHT.", "FAIR ENOUGH.", "I WAS HOPING YOU WOULDN'T SEE THAT."],
+  taunt: ["ARE YOU SURE ABOUT THAT?", "INTERESTING. I WOULDN'T HAVE.", "YOUR KING LOOKS A BIT DRAFTY.", "I SEE SOMETHING. DO YOU?", "BRAVE.", "HMM. OKAY THEN."],
+  cocky: ["I LIKE MY POSITION.", "THIS IS GOING WELL FOR ME.", "I COULD GET USED TO THIS.", "DON'T LOOK AT ME LIKE THAT.", "I'M HAVING A NICE TIME."],
+  opening: ["LET'S GET OUR PIECES OUT.", "EVERYONE OFF THE BACK ROW.", "I ALWAYS ENJOY THE OPENING."],
+  middlegame: ["THIS IS WHERE IT GETS MESSY.", "LOTS GOING ON NOW.", "OKAY, NOW IT'S A REAL GAME."],
+  endgame: ["NOT MANY PIECES LEFT.", "IT'S ALL ABOUT THE KINGS NOW.", "I LIKE ENDGAMES. FEWER THINGS TO WORRY ABOUT."],
+  strong: ["OH, THAT'S GOOD.", "I DIDN'T SEE THAT COMING.", "WHERE DID THAT COME FROM?", "OKAY, YOU'VE DONE THIS BEFORE."],
+  blunder: ["ARE YOU SURE?", "I THINK YOU DROPPED SOMETHING.", "THANK YOU, I'LL HAVE THAT.", "DID YOU MEAN TO DO THAT?", "THAT LOOKED EXPENSIVE."],
+  checkGiven: ["CHECK.", "CHECK, BY THE WAY.", "YOUR KING NEEDS TO MOVE.", "KNOCK KNOCK. CHECK."],
+  checkTaken: ["OW.", "OKAY, I SEE IT.", "THAT WAS A BIT RUDE.", "FINE, I'LL MOVE."],
+  capture: ["THANK YOU.", "I'LL TAKE THAT.", "MINE NOW.", "YOU WEREN'T USING THAT, WERE YOU?"],
+  promotion: ["A PAWN MADE IT ALL THE WAY. GOOD FOR IT.", "THAT'S A NEW QUEEN ON THE BOARD.", "WELL, THAT CHANGES THINGS."],
+  fork: ["A FORK. THAT'S AWKWARD.", "TWO PIECES UNDER ATTACK AT ONCE.", "THAT'S A FORK."],
+  memoryPawn: ["MORE PAWNS?", "YOU REALLY LIKE PAWN MOVES.", "ANOTHER PAWN. OKAY."],
+  memoryKnight: ["THAT KNIGHT AGAIN?", "YOU AND THAT KNIGHT.", "THE KNIGHT'S BUSY TODAY."],
+  slow1: ["TAKE YOUR TIME.", "NO RUSH.", "I'LL WAIT.", "STILL THINKING?"],
+  slow2: ["I'VE ALREADY PICKED MY NEXT MOVE.", "STILL THERE?", "I'M NOT GOING ANYWHERE.", "THIS ONE'S TRICKY, ISN'T IT?"],
+  slow3: ["I COULD HAVE MADE A SANDWICH BY NOW.", "DO YOU WANT ME TO LOOK AWAY?", "WAKE ME UP WHEN YOU'RE READY.", "I'VE COUNTED THE SQUARES TWICE."],
+  signature: ["I LIKE THIS GAME.", "YOU'RE FUN TO PLAY.", "I'VE BEEN PRACTICING."],
+  win: ["CHECKMATE. GOOD GAME.", "GG. THAT WAS FUN.", "I WIN THIS ONE. REMATCH?", "GOOD GAME. YOU MADE ME WORK FOR IT."],
+  lose: ["GOOD GAME. YOU GOT ME.", "WELL PLAYED. I'LL REMEMBER THAT.", "OKAY, YOU WIN THIS ONE.", "ONE MORE?"]
 };
 const CPU_PERSONA_OVERRIDES = {
   ROOKIE: {
-    thinking: ['LOOKING FOR A GOOD MOVE...', 'LET ME THINK THIS THROUGH.', 'CHECKING A FEW IDEAS.', 'TRYING SOMETHING SIMPLE FIRST.', 'OKAY, ONE MOVE AT A TIME.'],
-    good: ['NICE MOVE.', 'THAT WAS GOOD.', 'OH, I LIKE THAT.', 'YOU FOUND A CLEAN IDEA.', 'WELL SPOTTED.'],
-    taunt: ['I THINK I SEE SOMETHING.', 'THIS POSITION IS GETTING INTERESTING.', 'ARE YOU SET ON THAT MOVE?', 'I MIGHT HAVE A TRICK HERE.', 'LET\'S SEE HOW THIS PLAYS OUT.'],
-    cocky: ['I FEEL PRETTY GOOD HERE.', 'I LIKE MY POSITION.', 'THAT MIGHT WORK OUT FOR ME.', 'I THINK I\'M ASKING SOME GOOD QUESTIONS.'],
-    opening: ['OPENING MODE.', 'LET\'S DEVELOP NICELY.', 'QUIET START. I LIKE IT.', 'CENTER FIRST.'],
-    middlegame: ['MIDDLEGAME TIME.', 'NOW THE PLANS START.', 'THINGS ARE GETTING SHARPER.', 'LOTS TO CALCULATE HERE.'],
-    endgame: ['ENDGAME TIME.', 'FEWER PIECES MAKES THIS CLEARER.', 'OKAY, NOW PRECISION MATTERS.', 'KING ACTIVITY TIME.'],
-    strong: ['GOOD FIND.', 'YOU SAW THAT WELL.', 'THAT WAS A STRONG MOVE.', 'NICE IDEA.'],
-    blunder: ['THAT LOOKS A LITTLE LOOSE.', 'I THINK SOMETHING WAS HANGING THERE.', 'I CAN TAKE ADVANTAGE OF THAT.', 'THAT MAY COST SOME MATERIAL.'],
-    checkGiven: ['CHECK.', 'CHECK. YOUR KING HAS TO RESPOND.', 'CHECK. LET\'S BE PRECISE.', 'CHECK.'],
-    checkTaken: ['NICE CHECK.', 'GOOD FORCING MOVE.', 'YEP, THAT CHECKS.', 'GOOD EYES.'],
-    capture: ['I\'LL TAKE THAT.', 'TRADE MADE.', 'PIECE COLLECTED.', 'OKAY, I\'M UPDATING THE BOARD.'],
-    promotion: ['THAT PAWN MADE IT.', 'NEW QUEEN TIME.', 'PROMOTION ACHIEVED.', 'THAT JUST GOT SERIOUS.'],
-    fork: ['I THINK THAT\'S A FORK.', 'TWO THREATS AT ONCE.', 'YOU MAY HAVE TO CHOOSE.', 'DOUBLE ATTACK HERE.'],
-    memoryPawn: ['ANOTHER PAWN MOVE?', 'YOU REALLY LIKE PAWN MOVES.', 'PAWNS AGAIN. NOTED.'],
-    memoryKnight: ['MORE KNIGHT MOVES?', 'YOU\'RE REALLY USING THAT KNIGHT.', 'KNIGHTS AGAIN. NICE STYLE.'],
-    slow1: ['TAKE YOUR TIME.', 'NO RUSH.', 'I CAN WAIT.', 'THINK IT THROUGH.'],
-    slow2: ['STILL THINKING? THAT\'S OKAY.', 'LOTS OF CHOICES HERE.', 'THIS ONE IS TRICKY.', 'I\'M STILL HERE.'],
-    slow3: ['BIG DECISION, HUH?', 'THIS TURN HAS SOME WEIGHT.', 'STILL SEARCHING?', 'I CAN WAIT A LITTLE LONGER.'],
-    signature: ['I\'M JUST TRYING TO FIND GOOD MOVES.', 'ONE CLEAN MOVE AT A TIME.', 'I LIKE SIMPLE CHESS.', 'LET\'S KEEP IT SOLID.'],
-    win: ['GOOD GAME.', 'NICE TRY.', 'THAT WAS FUN.', 'I GOT THIS ONE.'],
-    lose: ['NICELY PLAYED.', 'YOU GOT ME THAT TIME.', 'GOOD GAME.', 'THAT WAS STRONG.']
+    thinking: ["UMM...", "LET ME THINK.", "OKAY, OKAY...", "WHICH ONE WAS THE HORSE AGAIN?", "HOLD ON."],
+    good: ["OH, NICE!", "THAT WAS GOOD.", "HOW DID YOU SEE THAT?"],
+    taunt: ["I THINK I SEE SOMETHING?", "IS THAT SAFE?", "HMM, ARE YOU SURE?"],
+    cocky: ["I THINK I'M DOING OKAY!", "THIS IS GOING BETTER THAN USUAL.", "LOOK AT ME GO."],
+    opening: ["HERE WE GO!", "I'M GETTING MY PIECES OUT.", "I READ ABOUT OPENINGS ONCE."],
+    middlegame: ["THERE'S A LOT GOING ON.", "THIS IS GETTING TRICKY."],
+    endgame: ["NOT MANY PIECES LEFT!", "WE'RE NEARLY THERE."],
+    strong: ["WOW. OKAY.", "THAT WAS REALLY GOOD.", "I DIDN'T SEE THAT AT ALL."],
+    blunder: ["OH! CAN I TAKE THAT?", "I THINK THAT PIECE IS LOOSE.", "OOH, A FREE PIECE?"],
+    checkGiven: ["CHECK! I THINK.", "IS THAT CHECK? IT'S CHECK!", "CHECK!"],
+    checkTaken: ["OH NO, CHECK.", "WHERE DO I GO?", "EEK."],
+    capture: ["GOT ONE!", "I'LL TAKE THAT, THANKS.", "OOH, A PIECE."],
+    promotion: ["A NEW QUEEN!", "THE PAWN MADE IT!"],
+    fork: ["TWO AT ONCE?", "THAT'S A FORK, RIGHT?"],
+    memoryPawn: ["MORE PAWNS!", "YOU LIKE PAWNS."],
+    memoryKnight: ["THE HORSE AGAIN!", "YOU LIKE THAT KNIGHT."],
+    slow1: ["TAKE YOUR TIME!", "NO RUSH."],
+    slow2: ["IT'S A HARD ONE, HUH?", "I'M STILL HERE."],
+    slow3: ["I'LL JUST WAIT HERE.", "TAKE AS LONG AS YOU NEED."],
+    signature: ["I'M STILL LEARNING.", "THIS IS FUN."],
+    win: ["I WON? I WON!", "GOOD GAME! THAT WAS FUN."],
+    lose: ["GOOD GAME! YOU'RE GOOD.", "AW. NEXT TIME."]
   },
   MASTER: {
-    thinking: ['CALCULATING CONCRETE LINES.', 'TESTING YOUR DEFENSE.', 'PRESSURE MAP UPDATING.', 'THIS POSITION REWARDS PRECISION.', 'I SEE THE CRITICAL SQUARES.'],
-    good: ['CORRECT.', 'YES, THAT WAS STRONG.', 'GOOD. YOU FOUND IT.', 'THAT WAS THE RIGHT IDEA.', 'A REAL MOVE.'],
-    taunt: ['YOU ARE RUNNING OUT OF EASY MOVES.', 'I SEE THE CRACKS ALREADY.', 'THIS POSITION IS STARTING TO TILT.', 'YOU FEEL THAT PRESSURE, RIGHT?', 'ONE INACCURACY IS ENOUGH HERE.'],
-    cocky: ['I ALREADY LIKE THE EVALUATION.', 'YOU ARE DEFENDING, NOT PLAYING.', 'THIS IS DRIFTING MY WAY.', 'THE POSITION IS ANSWERING FOR ME.', 'I DO NOT NEED MANY CHANCES.'],
-    opening: ['OPENING PREP ENGAGED.', 'DEVELOPMENT FIRST. PUNISHMENT SOON.', 'BOOK SHAPE. CLEAN STRUCTURE.', 'THE OPENING IS UNDER CONTROL.'],
-    middlegame: ['MIDDLEGAME. TACTICS ARE LIVE.', 'NOW THE POSITION STARTS CHARGING INTEREST.', 'THIS IS WHERE INACCURACY GETS TAXED.', 'COMPLICATIONS FAVOR THE CALCULATOR.'],
-    endgame: ['ENDGAME. NOW IT GETS TECHNICAL.', 'THIS ENDGAME SHOULD BE CONVERTIBLE.', 'FEWER PIECES. LESS MERCY.', 'PRECISION PHASE.'],
-    strong: ['YES. THAT HAD TEETH.', 'YOU FOUND THE ONLY REAL TRY.', 'STRONG MOVE. STILL NOT ENOUGH.', 'THAT WAS PRECISE.'],
-    blunder: ['THAT WAS LOSING.', 'YOU LEFT ME TOO MUCH.', 'I WILL CONVERT THAT.', 'THAT ERROR CHANGED THE EVALUATION.', 'MATERIAL DOES NOT RETURN ITSELF.'],
-    checkGiven: ['CHECK. SOLVE IT.', 'CHECK. BE EXACT.', 'YOUR KING IS UNDER DIRECT EXAMINATION.', 'CHECK. COUNT THE ESCAPES.'],
-    checkTaken: ['GOOD CHECK. NOW PROVE IT.', 'FORCING. I RESPECT THAT.', 'YES, THAT CHECK HAD A POINT.', 'CHECK RECEIVED. CONTINUE IF YOU CAN.'],
-    capture: ['MATERIAL CLAIMED.', 'I WILL TAKE THAT WITHOUT HESITATION.', 'EXCHANGE COMPLETE. MY TERMS.', 'THAT PIECE WAS AVAILABLE.'],
-    promotion: ['PROMOTION. THAT SHOULD END IT.', 'NEW QUEEN. NOW IT IS PROCEDURAL.', 'UPGRADE COMPLETE. CONVERSION TIME.', 'THE PAWN DID ITS JOB.'],
-    fork: ['FORK. DEFEND BOTH IF YOU CAN.', 'TWO THREATS. ONE MOVE.', 'YOUR POSITION JUST SPLIT.', 'PICK WHAT YOU WANT TO LOSE.'],
-    memoryPawn: ['PAWNS AGAIN. YOU ARE TELEGRAPHING.', 'ANOTHER PAWN PUSH. I NOTICED.', 'YOUR PAWN PLAN IS NO LONGER A SECRET.'],
-    memoryKnight: ['KNIGHTS AGAIN. PREDICTABLE.', 'ANOTHER KNIGHT HOP. LOGGED.', 'YOU KEEP RETURNING TO THAT KNIGHT.'],
-    slow1: ['TAKE YOUR TIME. THE POSITION WILL NOT IMPROVE FOR YOU.', 'I CAN WAIT. THE EVALUATION CANNOT.', 'THINK LONGER IF YOU NEED TO.'],
-    slow2: ['STILL SEARCHING FOR A DEFENSE?', 'THE MOVE IS THERE OR IT ISN\'T.', 'HESITATION USUALLY MEANS THE POSITION ALREADY SPOKE.'],
-    slow3: ['LONG THINK. SAME PROBLEM.', 'THE ANSWER DOES NOT GET BETTER WITH DELAY.', 'YOU CAN BURN TIME. I KEEP THE POSITION.'],
-    signature: ['I DO NOT PRESS. I CONSTRICT.', 'EVERY INACCURACY LEAVES A TRACE.', 'I PREFER POSITIONS THAT EXPLAIN THEMSELVES.', 'YOUR OPTIONS ARE GETTING THINNER.', 'I AM NOT CHASING THE WIN. I AM REMOVING THE ESCAPES.'],
-    win: ['CHECKMATE. CONVERSION COMPLETE.', 'GOOD RESISTANCE. NOT ENOUGH.', 'RESULT CONFIRMED.', 'THAT POSITION WAS ALWAYS TRENDING HERE.'],
-    lose: ['WELL PLAYED. YOU EARNED THAT.', 'CLEAN CONVERSION.', 'YOU FOUND THE RIGHT CONTINUATION.', 'STRONG GAME.']
+    thinking: ["LET ME SEE.", "ONE MOMENT.", "HMM.", "THERE ARE A FEW GOOD MOVES HERE."],
+    good: ["CORRECT.", "YES, THAT WAS THE MOVE.", "GOOD. YOU FOUND IT."],
+    taunt: ["ARE YOU SURE?", "THAT SQUARE LOOKS WEAK.", "YOUR KING ISN'T AS SAFE AS IT LOOKS.", "I'D THINK CAREFULLY HERE."],
+    cocky: ["I'M COMFORTABLE.", "THIS IS GOING TO PLAN.", "YOU'RE DOING A LOT OF DEFENDING.", "I LIKE WHERE THIS IS HEADED."],
+    opening: ["I KNOW THIS OPENING WELL.", "I'VE SEEN THIS ONE BEFORE.", "STANDARD STUFF SO FAR."],
+    middlegame: ["NOW IT GETS INTERESTING.", "CAREFUL, THERE ARE TACTICS AROUND."],
+    endgame: ["I'M GOOD AT ENDGAMES.", "EVERY MOVE COUNTS NOW."],
+    strong: ["GOOD. I MISSED THAT.", "STRONG MOVE.", "THAT WAS YOUR BEST TRY."],
+    blunder: ["THAT WAS A MISTAKE.", "I'LL TAKE THAT.", "YOU'LL REGRET THAT ONE.", "THANK YOU."],
+    checkGiven: ["CHECK.", "CHECK. FIND THE RIGHT ESCAPE.", "CHECK, AND IT GETS WORSE."],
+    checkTaken: ["A CHECK. FINE.", "I SAW THAT COMING.", "THAT DOESN'T BOTHER ME."],
+    capture: ["THANK YOU.", "I'LL TAKE THAT.", "THAT WAS JUST SITTING THERE."],
+    promotion: ["A NEW QUEEN. THAT SHOULD DO IT.", "THE PAWN DID ITS JOB."],
+    fork: ["A FORK. ONE OF THOSE IS GOING.", "TWO TARGETS AT ONCE."],
+    memoryPawn: ["MORE PAWN MOVES. I'VE NOTICED.", "YOU KEEP PUSHING PAWNS."],
+    memoryKnight: ["THAT KNIGHT AGAIN.", "YOU LEAN ON THAT KNIGHT A LOT."],
+    slow1: ["TAKE YOUR TIME.", "THINK IT THROUGH."],
+    slow2: ["IT'S A HARD POSITION. I KNOW.", "I'M STILL WAITING."],
+    slow3: ["THE POSITION WON'T CHANGE WHILE YOU THINK.", "STILL LOOKING FOR SOMETHING?"],
+    signature: ["I'VE PLAYED THIS POSITION BEFORE.", "YOU'RE DOING BETTER THAN MOST."],
+    win: ["CHECKMATE. GOOD GAME.", "GOOD GAME. YOU HELD ON A LONG TIME."],
+    lose: ["WELL PLAYED. I DIDN'T EXPECT THAT.", "GOOD GAME. YOU EARNED IT."]
   }
 };
 
@@ -3092,11 +4678,35 @@ const OPENING_BOOK = [
   { name: 'Dutch Defense', moves: ['d2d4', 'f7f5'] },
   { name: 'Modern Defense', moves: ['d2d4', 'g7g6'] },
   { name: 'English Opening', moves: ['c2c4'] },
-  { name: 'Reti Opening', moves: ['g1f3'] }
+  { name: 'Reti Opening', moves: ['g1f3'] },
+  { name: 'Ruy Lopez', moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5'] },
+  { name: 'Italian Game', moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'] },
+  { name: 'Scotch Game', moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d4'] },
+  { name: 'Petrov Defense', moves: ['e2e4', 'e7e5', 'g1f3', 'g8f6'] },
+  { name: 'Philidor Defense', moves: ['e2e4', 'e7e5', 'g1f3', 'd7d6'] },
+  { name: 'King\'s Gambit', moves: ['e2e4', 'e7e5', 'f2f4'] },
+  { name: 'Vienna Game', moves: ['e2e4', 'e7e5', 'b1c3'] },
+  { name: 'Queen\'s Gambit Declined', moves: ['d2d4', 'd7d5', 'c2c4', 'e7e6'] },
+  { name: 'Queen\'s Gambit Accepted', moves: ['d2d4', 'd7d5', 'c2c4', 'd5c4'] },
+  { name: 'London System', moves: ['d2d4', 'd7d5', 'c1f4'] },
+  { name: 'London System', moves: ['d2d4', 'g8f6', 'c1f4'] },
+  { name: 'Grunfeld Defense', moves: ['d2d4', 'g8f6', 'c2c4', 'g7g6', 'b1c3', 'd7d5'] },
+  { name: 'Queen\'s Indian Defense', moves: ['d2d4', 'g8f6', 'c2c4', 'e7e6', 'g1f3', 'b7b6'] },
+  { name: 'Benoni Defense', moves: ['d2d4', 'g8f6', 'c2c4', 'c7c5'] },
+  { name: 'Indian Defense', moves: ['d2d4', 'g8f6'] },
+  { name: 'Queen\'s Pawn Game', moves: ['d2d4', 'd7d5'] },
+  { name: 'Old Indian Defense', moves: ['d2d4', 'd7d6'] },
+  { name: 'King\'s Pawn Opening', moves: ['e2e4'] },
+  { name: 'Queen\'s Pawn Opening', moves: ['d2d4'] },
+  { name: 'Polish Opening', moves: ['b2b4'] },
+  { name: 'Bird Opening', moves: ['f2f4'] },
+  { name: 'Larsen Opening', moves: ['b2b3'] },
+  { name: 'King\'s Fianchetto Opening', moves: ['g2g3'] },
+  { name: 'Grob Opening', moves: ['g2g4'] }
 ];
 
 function detectOpeningNameFromHistory() {
-  if (!moveHistory.length) return 'Ready';
+  if (!moveHistory.length) return '';
   const sorted = OPENING_BOOK.slice().sort((a, b) => b.moves.length - a.moves.length);
   for (const line of sorted) {
     if (moveHistory.length < line.moves.length) continue;
@@ -3109,7 +4719,7 @@ function detectOpeningNameFromHistory() {
     }
     if (ok) return line.name;
   }
-  return moveHistory.length < 2 ? 'Developing...' : 'Offbook Line';
+  return moveHistory.length < 2 ? '' : 'Out of book';
 }
 
 function formatSideName(side) {
@@ -3283,6 +4893,82 @@ function bindInsightsHover(tape) {
   tape.addEventListener('mouseleave', () => setMoveExplainer(''));
 }
 
+// ---- "What does this opening label mean?" card ----
+
+let openingCardOpen = false;
+
+function bookMatchLength() {
+  let best = 0;
+  for (const line of OPENING_BOOK) {
+    let k = 0;
+    while (k < line.moves.length && k < moveHistory.length && moveHistory[k] === line.moves[k]) k++;
+    best = Math.max(best, k);
+  }
+  return best;
+}
+
+function openingPill(note, index, kind) {
+  const pill = document.createElement('span');
+  pill.className = `opening-pill ${kind}`;
+  const num = Math.floor(index / 2) + 1;
+  pill.textContent = index % 2 === 0 ? `${num}. ${note.notation}` : `${num}… ${note.notation}`;
+  return pill;
+}
+
+function renderOpeningCard() {
+  const card = document.getElementById('opening-card');
+  if (!card) return;
+  const name = insightsCacheOpening;
+  const notes = insightsCacheNotes || [];
+  card.innerHTML = '';
+  if (!name) { closeOpeningCard(); return; }
+
+  const text = document.createElement('p');
+  const row = document.createElement('div');
+  row.className = 'opening-pills';
+
+  if (name === 'Out of book') {
+    const n = bookMatchLength();
+    for (let i = 0; i < Math.min(n + 1, notes.length); i++) {
+      row.appendChild(openingPill(notes[i], i, i < n ? 'in' : 'out'));
+    }
+    const left = notes[n] ? openingPill(notes[n], n, 'out').textContent : 'the first move';
+    text.textContent = n === 0
+      ? `Openings are well-known ways to start a game that players study and memorize. ${left} isn't one of the openings this site knows, so there's nothing to name here. From here you're both thinking for yourselves.`
+      : `Openings are well-known ways to start a game that players study and memorize. This game matched one until ${left}, which isn't in this site's list of openings. From here you're both thinking for yourselves.`;
+  } else {
+    const line = OPENING_BOOK.find(l => l.name === name);
+    const len = line ? line.moves.length : 0;
+    for (let i = 0; i < Math.min(len, notes.length); i++) row.appendChild(openingPill(notes[i], i, 'in'));
+  }
+
+  const legend = document.createElement('div');
+  legend.className = 'opening-legend';
+  legend.innerHTML = name === 'Out of book'
+    ? '<span class="dot in"></span>known opening moves <span class="dot out"></span>where it left them'
+    : '<span class="dot in"></span>the opening\'s moves';
+
+  card.append(row);
+  if (name === 'Out of book') card.append(legend, text);
+  card.classList.remove('hidden');
+}
+
+function closeOpeningCard() {
+  openingCardOpen = false;
+  const card = document.getElementById('opening-card');
+  if (card) card.classList.add('hidden');
+  const label = document.getElementById('opening-name');
+  if (label) label.classList.remove('open');
+}
+
+function toggleOpeningCard() {
+  if (openingCardOpen) { closeOpeningCard(); return; }
+  openingCardOpen = true;
+  document.getElementById('opening-name').classList.add('open');
+  renderOpeningCard();
+}
+
+
 function renderInsights() {
   const openingEl = document.getElementById('opening-name');
   const tape = document.getElementById('moves-tape');
@@ -3305,7 +4991,10 @@ function renderInsights() {
     insightsCacheNotes = buildMoveNotationHistory();
   }
 
-  openingEl.textContent = `Opening: ${insightsCacheOpening}`;
+  openingEl.textContent = insightsCacheOpening ? `Opening: ${insightsCacheOpening}` : '';
+  openingEl.classList.toggle('hidden', !insightsCacheOpening);
+  if (!insightsCacheOpening) closeOpeningCard();
+  else if (openingCardOpen) renderOpeningCard();
   const notes = insightsCacheNotes;
   tape.innerHTML = '';
   setMoveExplainer('');
@@ -3819,11 +5508,35 @@ function loadPreferredBoardTheme() {
     const v = localStorage.getItem(BOARD_THEME_STORAGE_KEY);
     if (v && BOARD_THEMES[v]) return v;
   } catch {}
-  return 'AURORA';
+  return 'TOURNAMENT';   // first visit: the familiar club-mat look, easiest to read; the showier boards are there to discover
+}
+
+// In Immersive mode the robot ("little dude") takes on each board's colours (2026-12-15): [shell, border, accent, pupil].
+// Dark and Light modes keep their own fixed robot (CSS).
+const ROBOT_COLORS = {
+  AURORA:          { dark: ['#06141c', '#1f5a5e', '#7dffcf', '#08302a'] },
+  NEBULA:          { dark: ['#0d0a26', '#433a80', '#cdbcff', '#251a58'] },
+  SOLAR_WIND:      { dark: ['#1a0c05', '#734018', '#ffc56e', '#3d1a06'] },
+  GLACIER:         { dark: ['#0b2238', '#5b9ccd', '#c4ecff', '#0d3a5c'] },
+  BLOOMING_GARDEN: { dark: ['#0a2620', '#2f7a68', '#ffb8da', '#4a1430'] },
+  VOLCANIC:        { dark: ['#150a08', '#6a2a14', '#ff9a4a', '#3a0e04'] },
+  DEEP_SEA:        { dark: ['#031420', '#0f4d62', '#3ff0d8', '#04302c'] },
+  RAINBOW:         { dark: ['#120c26', '#5a46a0', '#ff9ad6', '#3a1240'] },
+  CLASSIC_WOOD:    { dark: ['#2a1608', '#7a4a26', '#ffd9a0', '#3a1d08'] },
+  TOURNAMENT:      { dark: ['#13201a', '#4f6b48', '#e9f2d4', '#26391f'] },
+  NEON_GRID:       { dark: ['#0a0618', '#ff4fb8', '#3fe6ff', '#200a3a'] },
+  MARBLE:          { dark: ['#1a1b1e', '#8a8578', '#f0e6d2', '#2a2a2e'] },
+  EBONY_IVORY:     { dark: ['#1a120e', '#b98b33', '#f3e2bd', '#2a1c12'] }
+};
+function applyRobotTheme() {
+  const root = document.documentElement, key = ROBOT_COLORS[root.dataset.board] ? root.dataset.board : 'AURORA';
+  const [shell, border, accent, pupil] = ROBOT_COLORS[key].dark;
+  root.style.setProperty('--rb-shell', shell); root.style.setProperty('--rb-border', border);
+  root.style.setProperty('--rb-accent', accent); root.style.setProperty('--rb-pupil', pupil);
 }
 
 function applyBoardTheme(themeKey, persist = true) {
-  const key = BOARD_THEMES[themeKey] ? themeKey : 'AURORA';
+  const key = BOARD_THEMES[themeKey] ? themeKey : 'TOURNAMENT';
   const theme = BOARD_THEMES[key];
   const palette = BOARD_PALETTES[theme.palette] || BOARD_PALETTES.POLAR_NIGHT;
   const effect = BOARD_EFFECTS[theme.effect] || BOARD_EFFECTS.NONE;
@@ -3866,6 +5579,16 @@ function applyBoardTheme(themeKey, persist = true) {
   root.style.setProperty('--board-effect-overlay-2-animation', effect.overlay2Animation || 'none');
   root.style.setProperty('--board-effect-overlay-2-blend', effect.overlay2Blend || 'normal');
   root.style.setProperty('--board-piece-black-filter', effect.blackPieceFilter);
+  // move highlights in the board's own colours (the boards without their own keep the mint ones)
+  root.style.setProperty('--hl-from', palette.hlFrom || 'rgba(118, 214, 170, 0.36)');
+  root.style.setProperty('--hl-from-ring', palette.hlFromRing || 'rgba(150, 244, 202, 0.58)');
+  root.style.setProperty('--hl-to', palette.hlTo || 'rgba(126, 255, 209, 0.42)');
+  root.style.setProperty('--hl-to-ring', palette.hlToRing || 'rgba(170, 255, 226, 0.62)');
+  root.style.setProperty('--hl-select', palette.hlSelect || '#7effd1');
+  root.style.setProperty('--hl-dot', palette.hlDot || 'rgba(126, 255, 209, 0.8)');
+  root.style.setProperty('--hl-dot-glow', palette.hlDotGlow || '0 0 12px rgba(126, 255, 209, 0.8)');
+  root.dataset.board = key; applyRobotTheme();
+  BoardArt.set(theme.art);
   if (boardEl) {
     boardEl.dataset.theme = key;
     boardEl.dataset.effect = effect.dataEffect;
@@ -3885,7 +5608,7 @@ function getCpuSide() {
 function clearCpuBoardsidePlacement() {
   const avatars = document.querySelectorAll('.cpu-avatar');
   avatars.forEach((avatar) => {
-    avatar.classList.remove('cpu-boardside');
+    avatar.classList.remove('cpu-boardside', 'cpu-mobile');
     avatar.style.left = '';
     avatar.style.top = '';
     avatar.style.transform = '';
@@ -3917,6 +5640,7 @@ function positionCpuAvatarNearBoard() {
   const isMobile = window.innerWidth <= 700;
 
   if (isMobile) {
+    avatar.classList.add('cpu-mobile');   // its speech bubble then opens toward the middle of the screen, not off the edge
     // Mobile: keep CPU anchored close to the board but not over squares.
     // Black CPU sits above-left; White CPU sits below-right.
     const rawX = cpuSide === BLACK
@@ -4120,23 +5844,264 @@ function emotionForTone(tone) {
   return getCpuMoodEmotion();
 }
 
-function cpuSay(bucket, tone = 'hype', opts = {}) {
-  if (!onePlayer) return;
-  const text = cpuPickLine(bucket);
-  if (!text) return;
+function getCpuFace() {
+  return document.getElementById(getCpuSide() === WHITE ? 'cpu-face-right' : 'cpu-face-left');
+}
+
+let cpuTypeTimer = null;
+let cpuLastSpokeAt = -Infinity;
+let cpuHoldUntil = 0;
+let cpuHoldPriority = -1;
+
+// Show a line in the bubble, typed out letter by letter while his mouth moves.
+// A fresh line holds the bubble for a moment, so a lower-priority line can't wipe it before it's read.
+// priority: 0 thinking, 1 general chatter, 2 about this exact move, 3 poke replies.
+function cpuSayText(text, tone = 'hype', opts = {}) {
+  if (!onePlayer || !text) return false;
+  const priority = opts.priority ?? 1;
+  const now = performance.now();
+  if (now < cpuHoldUntil && priority < cpuHoldPriority) return false;
+  // Pokes always get an answer and big moments (first move, losing his queen, game over) always land;
+  // everything else waits until he's been silent for a while.
+  if (priority < 3 && !opts.force) {
+    const gap = priority >= 2 ? CPU_COMMENT_GAP_MS : CPU_CHATTER_GAP_MS;
+    if (now - cpuLastSpokeAt < gap) return false;
+  }
+  cpuLastSpokeAt = now;
   const bubbleId = getCpuSide() === WHITE ? 'cpu-chat-right' : 'cpu-chat-left';
   const bubble = document.getElementById(bubbleId);
-  if (!bubble) return;
+  if (!bubble) return false;
+  const face = getCpuFace();
+
+  if (cpuTypeTimer) clearTimeout(cpuTypeTimer);
+  if (cpuSpeechTimer) clearTimeout(cpuSpeechTimer);
+
+  // The whole line appears at once; his mouth moves for a moment as if he's saying it.
   bubble.textContent = text;
   bubble.dataset.tone = tone;
   bubble.classList.remove('hidden');
   setCpuEmotion(opts.emotion || emotionForTone(tone));
-  if (cpuSpeechTimer) clearTimeout(cpuSpeechTimer);
+  const typeMs = 0;
+  if (face) {
+    face.classList.add('talking');
+    cpuTypeTimer = setTimeout(() => {
+      cpuTypeTimer = null;
+      face.classList.remove('talking');
+    }, Math.min(1400, 300 + text.length * 30));
+  }
+
+  cpuHoldUntil = now + typeMs + 4500;
+  cpuHoldPriority = priority;
   cpuSpeechTimer = setTimeout(() => {
     bubble.classList.add('hidden');
+    cpuHoldPriority = -1;
     setCpuEmotion(getCpuMoodEmotion());
-  }, CPU_CHAT_DURATION_MS);
+  }, typeMs + (opts.holdMs || CPU_CHAT_DURATION_MS));
+  return true;
 }
+
+function cpuSay(bucket, tone = 'hype', opts = {}) {
+  if (!onePlayer) return;
+  const priority = opts.priority ?? (bucket === 'thinking' ? 0 : 1);
+  const now = performance.now();
+  if (now < cpuHoldUntil && priority < cpuHoldPriority) return;
+  if (!opts.force && priority < 3 && now - cpuLastSpokeAt < (priority >= 2 ? CPU_COMMENT_GAP_MS : CPU_CHATTER_GAP_MS)) return;
+  if (bucket === 'thinking' && Math.random() > 0.5) return;
+  const text = cpuPickLine(bucket);
+  if (!text) return;
+  cpuSayText(text, tone, { ...opts, priority });
+}
+
+// ---- Lines about what actually just happened on the board ----
+function cpuPick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function cpuMoveWords(move, piece) {
+  if (move.isCastle) return move.isCastle === 'Q' ? 'LONG CASTLING' : 'CASTLING';
+  const sq = encodeSquare(move.toR, move.toC).toUpperCase();
+  return pieceType(piece) === 'p' ? sq : `${formatPieceName(pieceType(piece)).toUpperCase()} TO ${sq}`;
+}
+
+const CPU_FIRST_MOVE_LINES = {
+  e4: ['E4. YOU CAN\'T GO WRONG WITH THAT.', 'E4. STRAIGHT DOWN THE MIDDLE.'],
+  d4: ['D4. YOU\'RE TAKING THIS SERIOUSLY.', 'D4. WE ARE DOING THIS PROPERLY.'],
+  c4: ['C4. THE ENGLISH. FANCY.'],
+  Nf3: ['KNIGHT TO F3. FLEXIBLE. SNEAKY.'],
+  Nc3: ['KNIGHT TO C3. OLD SCHOOL.'],
+  f3: ['F3? YOUR KING WILL REMEMBER THAT.'],
+  f4: ['F4. AGGRESSIVE. I LIKE IT.'],
+  g4: ['G4?! NOW THAT IS A STATEMENT.'],
+  b4: ['B4. THE ORANGUTAN. I KNOW THINGS.'],
+  e5: ['E5. MEETING ME HEAD ON.'],
+  c5: ['C5. THE SICILIAN. YOU CAME TO FIGHT.'],
+  e6: ['E6. THE FRENCH. VERY SOLID.'],
+  c6: ['C6. THE CARO-KANN. YOU LIKE WALLS.'],
+  d5: ['D5. CLAIMING THE CENTER. FAIR.'],
+  Nf6: ['KNIGHT TO F6. KEEPING YOUR OPTIONS OPEN.']
+};
+const CPU_ODD_FIRST_MOVES = new Set(['a4', 'h4', 'a3', 'h3', 'a5', 'h5', 'a6', 'h6', 'Na3', 'Nh3', 'Na6', 'Nh6']);
+
+function cpuContextLine(ctx, cpuSide) {
+  const move = ctx.move;
+  const moved = pieceType(ctx.sourcePiece);
+  const movedName = formatPieceName(moved).toUpperCase();
+  const sq = encodeSquare(move.toR, move.toC).toUpperCase();
+  const captured = ctx.targetPiece ? pieceType(ctx.targetPiece) : (move.isEnPassant ? 'p' : null);
+  const capName = captured ? formatPieceName(captured).toUpperCase() : '';
+  const plies = moveHistory.length;
+  const notation = toCompactNotation(move, ctx.sourcePiece, ctx.targetPiece);
+
+  if (ctx.moverSide === humanSide) {
+    if (move.promotion) {
+      return { text: `A PAWN JUST BECAME A ${formatPromotionName(move.promotion).toUpperCase()}. THAT FEELS UNFAIR.`, tone: 'sad', emotion: 'surprised', mood: 'rattled', force: true };
+    }
+    if (captured === 'q') {
+      return { text: cpuPick(['MY QUEEN. I NEEDED HER.', `THAT WAS MY QUEEN ON ${sq}. SHE HAD PLANS.`, 'NOT THE QUEEN. ANYTHING BUT THE QUEEN.']), tone: 'sad', emotion: 'surprised', mood: 'rattled', force: true };
+    }
+    if (ctx.deliveredCheck) {
+      return { text: cpuPick([`CHECK FROM YOUR ${movedName} ON ${sq}. RUDE.`, `YOUR ${movedName} ON ${sq} IS STARING AT MY KING.`]), tone: 'sad', emotion: 'annoyed', mood: 'annoyed' };
+    }
+    if (captured === 'r') return { text: cpuPick([`NOT MY ROOK ON ${sq}.`, 'MY ROOK. I WAS SAVING THAT.']), tone: 'sad', emotion: 'surprised', mood: 'rattled', force: true };
+    if (captured === 'b') return { text: cpuPick(['MY BISHOP. MY BEAUTIFUL BISHOP.', `GOODBYE, BISHOP ON ${sq}.`]), tone: 'sad', emotion: 'surprised', mood: 'annoyed', force: true };
+    if (captured === 'n') return { text: cpuPick(['MY KNIGHT! HE WAS JUST GETTING STARTED.', `YOU TOOK MY KNIGHT ON ${sq}. HE TRUSTED ME.`]), tone: 'sad', emotion: 'surprised', mood: 'annoyed', force: true };
+    if (captured === 'p' && Math.random() < 0.3) return { text: cpuPick(['THAT PAWN HAD A FAMILY.', `FINE. TAKE THE PAWN ON ${sq}.`]), tone: 'sad', emotion: 'annoyed' };
+
+    // The player's first move of the game.
+    if (plies === 1 || (plies === 2 && humanSide === BLACK)) {
+      const words = cpuMoveWords(move, ctx.sourcePiece);
+      const lines = CPU_FIRST_MOVE_LINES[notation];
+      if (lines) return { text: cpuPick(lines), tone: 'hype', emotion: 'focused', force: true };
+      if (CPU_ODD_FIRST_MOVES.has(notation)) return { text: `${words}? BOLD. WRONG, BUT BOLD.`, tone: 'taunt', emotion: 'smug', force: true };
+      return { text: `${words}. INTERESTING CHOICE.`, tone: 'hype', emotion: 'focused', force: true };
+    }
+
+    // A piece moved onto a square the CPU attacks and nothing defends.
+    if ((PIECE_VALUE[moved] || 0) >= 300 && moved !== 'k'
+      && isSquareAttacked(ctx.nextState, move.toR, move.toC, cpuSide)
+      && !isSquareAttacked(ctx.nextState, move.toR, move.toC, humanSide)) {
+      return { text: cpuPick([`YOUR ${movedName} ON ${sq} LOOKS LONELY.`, `IS ANYONE GUARDING THAT ${movedName} ON ${sq}?`]), tone: 'taunt', emotion: 'smug', mood: 'smug', chance: 0.75 };
+    }
+    if (move.isCastle) return { text: cpuPick(['CASTLED. YOUR KING IS HIDING. SMART.', 'YOUR KING\'S TUCKED AWAY NOW. SENSIBLE.']), tone: 'hype', emotion: 'focused', chance: 0.6 };
+    if (moved === 'q' && plies <= 10 && !cpuSaidEarlyQueen) {
+      cpuSaidEarlyQueen = true;
+      return { text: `QUEEN OUT ON MOVE ${Math.ceil(plies / 2)}? BRAVE.`, tone: 'taunt', emotion: 'smug', force: true };
+    }
+    if (moved === 'k' && plies <= 40 && !isKingInCheck(ctx.prevState, humanSide)) {
+      return { text: cpuPick(['YOUR KING IS GOING FOR A WALK?', 'WHERE IS YOUR KING GOING?']), tone: 'taunt', emotion: 'smug', chance: 0.6 };
+    }
+    return null;
+  }
+
+  // The CPU's own move.
+  if (captured === 'q') return { text: cpuPick(['YOUR QUEEN. MINE NOW.', `THANK YOU FOR THE QUEEN ON ${sq}.`]), tone: 'taunt', emotion: 'smug', mood: 'smug', force: true };
+  if (ctx.deliveredCheck) return { text: cpuPick([`CHECK. MY ${movedName} ON ${sq} SAYS HELLO.`, `CHECK FROM ${sq}. YOUR MOVE.`]), tone: 'taunt', emotion: 'smug', mood: 'smug', chance: 0.7 };
+  if (captured && captured !== 'p') return { text: cpuPick([`I'LL BE KEEPING THIS ${capName}.`, `THANK YOU FOR THE ${capName} ON ${sq}.`, `ONE ${capName}, COLLECTED.`]), tone: 'taunt', emotion: 'smug', mood: 'smug', chance: 0.7 };
+  if (captured === 'p') return { text: 'I\'LL TAKE THAT PAWN, THANKS.', tone: 'hype', emotion: 'focused', chance: 0.2 };
+  if (move.isCastle) return { text: 'TIME TO TUCK MY KING AWAY.', tone: 'hype', emotion: 'focused', chance: 0.4 };
+  return null;
+}
+
+let cpuSaidEarlyQueen = false;
+
+// ---- Eyes follow the cursor, or the piece you've picked up ----
+let cpuLookPoint = null;
+let cpuLookUntil = 0;
+let cpuLookRaf = 0;
+
+function cpuLookAt(x, y, ms = 2600) {
+  cpuLookPoint = { x, y };
+  cpuLookUntil = performance.now() + ms;
+  if (!cpuLookRaf) cpuLookRaf = requestAnimationFrame(updateCpuLook);
+}
+
+function updateCpuLook() {
+  cpuLookRaf = 0;
+  const face = getCpuFace();
+  if (!face || face.classList.contains('hidden')) return;
+  const now = performance.now();
+  let target = now < cpuLookUntil ? cpuLookPoint : null;
+  if (!target && selectedSquare && !busy) target = squareCenter(selectedSquare.r, selectedSquare.c);
+  const busyFace = face.dataset.emotion === 'thinking' || face.classList.contains('dizzy');
+  if (!target || busyFace) {
+    face.classList.remove('tracking');
+    return;
+  }
+  const rect = face.getBoundingClientRect();
+  const dx = target.x - (rect.left + rect.width / 2);
+  const dy = target.y - (rect.top + rect.height * 0.45);
+  const dist = Math.hypot(dx, dy) || 1;
+  const reach = Math.min(1, dist / 70);
+  face.style.setProperty('--lx', `${Math.round((dx / dist) * 2 * reach)}px`);
+  face.style.setProperty('--ly', `${Math.round((dy / dist) * 2 * reach)}px`);
+  face.classList.add('tracking');
+  // Keep checking until the look runs out, so he lets go and goes back to glancing around.
+  cpuLookRaf = requestAnimationFrame(updateCpuLook);
+}
+
+document.addEventListener('pointermove', (e) => cpuLookAt(e.clientX, e.clientY), { passive: true });
+document.addEventListener('pointerdown', (e) => cpuLookAt(e.clientX, e.clientY, 1800), { passive: true });
+
+// ---- Poking him ----
+let cpuPokeCount = 0;
+let cpuPokeLast = 0;
+let cpuSpeedy = false;
+const cpuPokeTimers = {};
+
+const CPU_POKE_LINES = [
+  ['HEY.', 'I\'M THINKING.', 'THAT\'S MY FACE.', 'PLEASE DON\'T TOUCH THE SCREEN.', 'YES? CAN I HELP YOU?', 'BOOP. VERY FUNNY.'],
+  ['STOP THAT.', 'I CAN SEE YOUR FINGERPRINTS.', 'THE BOARD IS OVER THERE.', 'WE ARE PLAYING CHESS. ON THE BOARD.', 'THIS IS NOT A BUTTON.'],
+  ['PLEASE. STOP. P-PLEASE.', 'ERR0R: T00 MANY P0KES.', 'MY CIRCUITS ARE RATTLING.', 'I-I-I AM FINE.', 'EVERYTHING IS SPINNING.'],
+  ['ONE MORE AND I\'M DOING SOMETHING ABOUT IT.', 'I AM WARNING YOU.', 'DON\'T. YOU. DARE.']
+];
+const CPU_POKE_DIZZY_LINES = ['YOU MADE ME LOSE MY PLACE.', 'I WAS IN THE MIDDLE OF SOMETHING!', 'WHERE WAS I?'];
+
+function cpuFaceFlash(face, cls, ms) {
+  face.classList.remove(cls);
+  void face.offsetWidth;
+  face.classList.add(cls);
+  clearTimeout(cpuPokeTimers[cls]);
+  cpuPokeTimers[cls] = setTimeout(() => face.classList.remove(cls), ms);
+}
+
+function onCpuFacePoke(e) {
+  const face = e.currentTarget;
+  if (!onePlayer || face.classList.contains('hidden')) return;
+  e.stopPropagation();
+  const now = performance.now();
+  cpuPokeCount = now - cpuPokeLast > 6000 ? 1 : cpuPokeCount + 1;
+  cpuPokeLast = now;
+
+  cpuFaceFlash(face, 'poke-bounce', 450);
+  cpuFaceFlash(face, 'poked', 420);
+  playSfx('tap', { gain: 0.45, rate: 1.45 + Math.min(cpuPokeCount, 10) * 0.03 });
+
+  const thinking = face.dataset.emotion === 'thinking';
+  if (thinking) {
+    cpuFaceFlash(face, 'dizzy', 1400);
+    cpuSayText(cpuPick(CPU_POKE_DIZZY_LINES), 'sad', { emotion: 'surprised', priority: 3, holdMs: 3200 });
+    return;
+  }
+
+  if (cpuPokeCount >= 10) {
+    cpuPokeCount = 0;
+    cpuSpeedy = true;
+    playSfx('knock', { gain: 0.4, rate: 0.8 });
+    cpuFaceFlash(face, 'glitchy', 700);
+    setTimeout(() => cpuFaceFlash(face, 'flipped', 3200), 250);
+    cpuSayText('FINE. I\'LL MOVE FASTER.', 'taunt', { emotion: 'annoyed', priority: 3, holdMs: 4200 });
+    return;
+  }
+
+  const level = cpuPokeCount <= 2 ? 0 : cpuPokeCount <= 4 ? 1 : cpuPokeCount <= 7 ? 2 : 3;
+  if (level >= 2) {
+    cpuFaceFlash(face, 'glitchy', 260 + cpuPokeCount * 90);
+    playSfx('knock', { gain: 0.2, rate: 1.3 });
+  }
+  const lines = cpuSpeedy && level === 0 ? ['I\'M ALREADY GOING AS FAST AS I CAN.', ...CPU_POKE_LINES[0]] : CPU_POKE_LINES[level];
+  const emotion = level === 0 ? 'surprised' : level === 1 ? 'annoyed' : level === 2 ? 'surprised' : 'annoyed';
+  cpuSayText(cpuPick(lines.filter(l => l !== cpuLastLine)), level >= 1 ? 'taunt' : 'hype', { emotion, priority: 3, holdMs: 3400 });
+}
+
+document.querySelectorAll('.cpu-face').forEach((face) => face.addEventListener('click', onCpuFacePoke));
 
 function clearCpuTauntTimers() {
   if (cpuTauntStartTimer) clearTimeout(cpuTauntStartTimer);
@@ -4221,6 +6186,16 @@ function reactCpuPersonaToMove(ctx) {
 
   const movedType = pieceType(ctx.sourcePiece);
   const phase = materialPhase(ctx.nextState);
+  if (moveHistory.length <= 2) cpuSaidEarlyQueen = false;
+
+  // Something specific happened (a capture, a check, a loose piece, a first move): say that first.
+  const specific = cpuContextLine(ctx, cpuSide);
+  if (specific && (specific.force || Math.random() < (specific.chance ?? 1))) {
+    if (ctx.moverSide === humanSide) updateHumanPattern(movedType);
+    if (specific.mood) setCpuMood(specific.mood, 2);
+    cpuSayText(specific.text, specific.tone, { emotion: specific.emotion, priority: 2, force: !!specific.force });
+    return;
+  }
 
   if (ctx.moverSide === humanSide) {
     updateHumanPattern(movedType);
@@ -4260,7 +6235,7 @@ function reactCpuPersonaToMove(ctx) {
       cpuSay('memoryKnight', 'taunt');
       return;
     }
-    if (Math.random() < 0.28) cpuSay(phase, 'hype');
+    if (Math.random() < 0.22) cpuSay(phase, 'hype');
     return;
   }
 
@@ -4292,7 +6267,7 @@ function reactCpuPersonaToMove(ctx) {
     cpuSay('cocky', 'taunt');
     return;
   }
-  if (Math.random() < 0.26) cpuSay(phase, 'hype');
+  if (Math.random() < 0.2) cpuSay(phase, 'hype');
 }
 
 function setControlVisibility() {
@@ -4371,6 +6346,7 @@ function buildBoard() {
       boardEl.appendChild(cell);
     }
   }
+  BoardArt.mount();
 }
 
 function getCell(r, c) {
@@ -4832,8 +6808,8 @@ async function endRound(status) {
     showAnnouncement(label + ' ' + reasonText, 'ROUND OVER', 'good', 2400);
 
     if (onePlayer) {
-      if (winner === humanSide) cpuSay('lose', 'sad');
-      else cpuSay('win', 'taunt');
+      if (winner === humanSide) cpuSay('lose', 'sad', { force: true, priority: 2 });
+      else cpuSay('win', 'taunt', { force: true, priority: 2 });
     }
 
     if (status.reason === 'checkmate') {
@@ -4969,7 +6945,7 @@ function queueCpuMove(instant = false) {
   cpuSay('thinking', 'hype');
   sfxCpuThink();
 
-  const delay = instant ? 350 : (difficulty === 'MASTER' ? 800 : 520);
+  const delay = instant ? 350 : cpuSpeedy ? 160 : (difficulty === 'MASTER' ? 800 : 520);
   setTimeout(async () => {
     const mv = aiChooseMove();
     setCpuEmotion('idle');
@@ -4979,6 +6955,8 @@ function queueCpuMove(instant = false) {
       return;
     }
     await playMove(mv, false);
+    const to = squareCenter(mv.toR, mv.toC);
+    if (to) cpuLookAt(to.x, to.y, 1100);
   }, delay);
 }
 
@@ -5022,7 +7000,7 @@ function sanitizeSessionSnapshot(raw, modeKey) {
     moveHistory: raw.moveHistory.filter(x => typeof x === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(x)).slice(0, 800),
     onePlayer: !!raw.onePlayer,
     humanSide: raw.humanSide === BLACK ? BLACK : WHITE,
-    difficulty: ['ROOKIE', 'PRO', 'MASTER'].includes(raw.difficulty) ? raw.difficulty : 'PRO',
+    difficulty: ['ROOKIE', 'PRO', 'MASTER'].includes(raw.difficulty) ? raw.difficulty : 'ROOKIE',
     asyncMode: !!raw.asyncMode,
     asyncSeat: (raw.asyncSeat === WHITE || raw.asyncSeat === BLACK) ? raw.asyncSeat : null,
     asyncGameId: (typeof raw.asyncGameId === 'string' && /^[a-z0-9]{6,20}$/i.test(raw.asyncGameId)) ? raw.asyncGameId : null,
@@ -5690,9 +7668,39 @@ document.getElementById('challenge-link-btn').addEventListener('click', () => {
   showAsyncYourTurnPrompt(true);
 });
 
+// Display modes (2026-12-15): Dark (default), Light, and Immersive (the board's world fills the screen behind it).
+const DISPLAY_MODES = ['dark', 'light', 'immersive'];
+const DISPLAY_NAMES = { dark: 'Dark', light: 'Light', immersive: 'Immersive' };
+function applyDisplayMode(mode, persist = true) {
+  if (!DISPLAY_MODES.includes(mode)) mode = 'dark';
+  document.documentElement.dataset.mode = mode;
+  const btn = document.getElementById('display-btn'), next = DISPLAY_MODES[(DISPLAY_MODES.indexOf(mode) + 1) % 3];
+  if (btn) { btn.title = `Display: ${DISPLAY_NAMES[mode]}`; btn.setAttribute('aria-label', `Display mode: ${DISPLAY_NAMES[mode]}. Click for ${DISPLAY_NAMES[next]}.`); }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', mode === 'light' ? '#f1f4f9' : mode === 'immersive' ? '#000000' : '#061225');
+  applyRobotTheme();
+  BoardArt.scene(mode === 'immersive');
+  if (persist) { try { localStorage.setItem('chess_display_mode_v1', mode); } catch (e) {} }
+}
+document.getElementById('display-btn').addEventListener('click', () => {
+  const cur = document.documentElement.dataset.mode || 'dark';
+  applyDisplayMode(DISPLAY_MODES[(DISPLAY_MODES.indexOf(cur) + 1) % 3]);
+  if (soundOn) sfxClick();
+});
+applyDisplayMode(document.documentElement.dataset.mode || 'dark', false);
+// until someone picks a mode themselves, follow the device's light/dark setting, live
+try {
+  const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)');
+  if (mq && mq.addEventListener) mq.addEventListener('change', (e) => { if (!localStorage.getItem('chess_display_mode_v1')) applyDisplayMode(e.matches ? 'light' : 'dark', false); });
+} catch (e) {}
+
 document.getElementById('sound-btn').addEventListener('click', () => {
   soundOn = !soundOn;
-  document.getElementById('sound-btn').textContent = soundOn ? '🔊' : '🔇';
+  const sb = document.getElementById('sound-btn');
+  sb.textContent = soundOn ? '🔊' : '🔇';
+  sb.title = soundOn ? 'Sound: on' : 'Sound: off';
+  sb.setAttribute('aria-label', soundOn ? 'Sound on. Click to mute.' : 'Sound off. Click to turn on.');
+  sb.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
   if (soundOn) sfxClick();
 });
 
