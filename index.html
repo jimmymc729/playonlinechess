@@ -1140,6 +1140,7 @@
     display: none;
   }
   #board.has-art #board-art { display: block; }
+  #board-art { transition: opacity 0.35s ease; }
   #board.has-fx #board-art { display: block; z-index: 1; border-radius: 10px; }   /* the original boards' detail and movement, over the squares, under the pieces */
   #board.has-art {
     background: var(--board-art-frame, var(--board-frame-bg));
@@ -3669,7 +3670,8 @@ const BOARD_THEMES = {
 // The textured boards (Classic Wood, Tournament, Neon Grid) are painted on a canvas under the squares, which are left
 // see-through for them. Each surface is drawn from seeded noise, once per size, so it looks the same on every visit.
 // Neon Grid also moves: light pulses run along its grid lines.
-const BoardArt = (() => {
+// makeBoardArt is also run inside a background worker (WORKER = true), where it paints the boards' textures off the main thread
+function makeBoardArt(WORKER) {
   let cv = null, ctx = null, spec = null, surf = null, raf = 0, lastFrame = 0, ro = null, resizeTimer = 0, st = {};
   const made = new Map();   // finished surfaces and frames, so switching back to a board is instant
   function cached(id, make) {
@@ -3834,25 +3836,32 @@ const BoardArt = (() => {
     gr.addColorStop(0, 'rgba(60, 220, 255, 0.08)'); gr.addColorStop(1, 'rgba(60, 220, 255, 0)'); g.fillStyle = gr; g.fillRect(0, 0, N, N);
     // fine scanlines, like an old monitor
     g.fillStyle = 'rgba(255, 255, 255, 0.022)'; for (let y = 0; y < N; y += 3 * s) g.fillRect(0, y, N, s);
-    // the grid, in short runs so each can glow in its own colour (shadow glow works in every browser; canvas filters don't)
-    const grid = (w, blur, alpha, white) => {
-      g.save(); g.lineWidth = w; g.lineCap = 'butt';
+    // the grid, in short runs so each can be its own colour
+    const grid = (gg, w, alpha, white) => {
+      gg.save(); gg.lineWidth = w; gg.lineCap = 'butt';
       for (let j = 0; j < 8; j++) {
-        const [R, G, B] = neonCol(o, (j + 0.5) / 8), col = white ? 'rgba(255, 255, 255, 1)' : `rgb(${R}, ${G}, ${B})`;
-        g.globalAlpha = alpha; g.strokeStyle = col; g.shadowColor = blur ? `rgb(${R}, ${G}, ${B})` : 'transparent'; g.shadowBlur = blur;
-        g.beginPath();
-        for (let i = 0; i <= 8; i++) { const p = Math.min(N - w / 2, Math.max(w / 2, i * q)); g.moveTo(p, j * q); g.lineTo(p, (j + 1) * q); }
-        const y = Math.min(N - w / 2, Math.max(w / 2, j * q)); g.moveTo(0, y); g.lineTo(N, y);
-        if (j === 7) { g.moveTo(0, N - w / 2); g.lineTo(N, N - w / 2); }
-        g.stroke();
+        const [R, G, B] = neonCol(o, (j + 0.5) / 8);
+        gg.globalAlpha = alpha; gg.strokeStyle = white ? 'rgba(255, 255, 255, 1)' : `rgb(${R}, ${G}, ${B})`;
+        gg.beginPath();
+        for (let i = 0; i <= 8; i++) { const p = Math.min(N - w / 2, Math.max(w / 2, i * q)); gg.moveTo(p, j * q); gg.lineTo(p, (j + 1) * q); }
+        const y = Math.min(N - w / 2, Math.max(w / 2, j * q)); gg.moveTo(0, y); gg.lineTo(N, y);
+        if (j === 7) { gg.moveTo(0, N - w / 2); gg.lineTo(N, N - w / 2); }
+        gg.stroke();
       }
-      g.restore();
+      gg.restore();
     };
-    g.globalCompositeOperation = 'lighter';
+    // The glow is the lines themselves, blurred by shrinking the picture and laying it back at full size.
+    // (It used canvas shadows, which iPhone Safari draws far bigger and brighter than Chrome: the grid glared on phones.)
+    const lines = canvasOf(N); grid(lines.getContext('2d'), 1.5 * s, 1, false);
+    const blurTo = (w) => { let src = lines; while (src.width / 2 > w) { const h = canvasOf(Math.max(w, Math.round(src.width / 2))), hg = h.getContext('2d'); hg.imageSmoothingQuality = 'high'; hg.drawImage(src, 0, 0, h.width, h.height); src = h; } return src; };
+    g.globalCompositeOperation = 'lighter'; g.imageSmoothingQuality = 'high';
     // (toned down 2026-12-15 so the pieces stay the brightest thing on the board)
-    grid(4 * s, 8 * s, 0.12, false);      // the wide glow
-    grid(1.5 * s, 3 * s, 0.42, false);    // the tube
-    grid(0.6 * s, 0, 0.16, true);         // a faint bright core
+    g.globalAlpha = 0.5; g.drawImage(blurTo(128), 0, 0, N, N);              // the wide glow
+    g.globalAlpha = 0.34; g.drawImage(blurTo(Math.round(N / (1.6 * s))), 0, 0, N, N);   // the glow close round the tube
+    g.globalAlpha = 1;
+    grid(g, 4 * s, 0.1, false);           // a soft edge to the tube
+    grid(g, 1.5 * s, 0.42, false);        // the tube
+    grid(g, 0.6 * s, 0.16, true);         // a faint bright core
     // a bright node where the lines cross
     for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
       const x = i * q, y = j * q, [R, G, B] = neonCol(o, j / 8), rg = g.createRadialGradient(x, y, 0, x, y, 7 * s);
@@ -3879,9 +3888,9 @@ const BoardArt = (() => {
       const [R, G, B] = neonCol(o, p.h ? p.i / 8 : Math.max(0, Math.min(1, head / N)));
       const gr = g.createLinearGradient(x0, y0, x1, y1);
       gr.addColorStop(0, `rgba(${R}, ${G}, ${B}, 0)`); gr.addColorStop(0.75, `rgba(${R}, ${G}, ${B}, ${0.3 * fade})`); gr.addColorStop(1, `rgba(255, 255, 255, ${0.45 * fade})`);
-      g.strokeStyle = gr; g.lineCap = 'round'; g.shadowColor = `rgb(${R}, ${G}, ${B})`;
-      g.shadowBlur = 8 * s; g.lineWidth = 3 * s; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-      g.shadowBlur = 0; g.lineWidth = 1.2 * s; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      g.strokeStyle = gr; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1);
+      g.globalAlpha = 0.3; g.lineWidth = 9 * s; g.stroke(); g.globalAlpha = 0.6; g.lineWidth = 4.5 * s; g.stroke();   // its glow (no canvas shadows: see neonSurface)
+      g.globalAlpha = 1; g.lineWidth = 1.2 * s; g.stroke();
       const hx = p.h ? head : line, hy = p.h ? line : head, rg = g.createRadialGradient(hx, hy, 0, hx, hy, 9 * s);
       rg.addColorStop(0, `rgba(255, 255, 255, ${0.4 * fade})`); rg.addColorStop(0.4, `rgba(${R}, ${G}, ${B}, ${0.22 * fade})`); rg.addColorStop(1, `rgba(${R}, ${G}, ${B}, 0)`);
       g.fillStyle = rg; g.fillRect(hx - 9 * s, hy - 9 * s, 18 * s, 18 * s);
@@ -4287,7 +4296,10 @@ const BoardArt = (() => {
       const L = st.lines[P.l], [x1, y1] = at(L, P.r), [x0, y0] = at(L, Math.max(0, P.r - P.len)), fade = Math.min(1, P.r * 6) * (1 - P.r * 0.85);
       const hot = 1 - P.r, gr = g.createLinearGradient(x0, y0, x1, y1);
       gr.addColorStop(0, 'rgba(255, 120, 40, 0)'); gr.addColorStop(1, `rgba(255, ${140 + 100 * hot | 0}, ${60 + 140 * hot * hot | 0}, 1)`);
-      g.globalAlpha = P.b * fade; g.strokeStyle = gr; g.lineWidth = P.w; g.shadowColor = 'rgba(255, 150, 60, 0.9)'; g.shadowBlur = 6 * s; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      // glow: a wide faint stroke under the core (canvas shadowBlur was far too slow for 130 streaks a frame)
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1);
+      g.globalAlpha = P.b * fade * 0.22; g.strokeStyle = gr; g.lineWidth = P.w * 4; g.stroke();
+      g.globalAlpha = P.b * fade; g.lineWidth = P.w; g.stroke();
     }
     g.restore();
   }
@@ -4605,7 +4617,9 @@ const BoardArt = (() => {
     const sx = N / 2, sy = H - N * 0.02, sr = N * 0.17, sg = g.createLinearGradient(0, sy - sr, 0, sy + sr);
     sg.addColorStop(0, '#ffd36b'); sg.addColorStop(0.5, '#ff5fa2'); sg.addColorStop(1, '#b02cff');
     g.save(); g.beginPath(); g.rect(0, 0, N, H); g.clip();
-    g.shadowColor = '#ff4fb8'; g.shadowBlur = 40 * s; g.fillStyle = sg; g.beginPath(); g.arc(sx, sy, sr, 0, 7); g.fill(); g.shadowBlur = 0;
+    const halo = g.createRadialGradient(sx, sy, sr * 0.8, sx, sy, sr * 1.9); halo.addColorStop(0, 'rgba(255, 79, 184, 0.55)'); halo.addColorStop(1, 'rgba(255, 79, 184, 0)');
+    g.fillStyle = halo; g.fillRect(sx - sr * 2, sy - sr * 2, sr * 4, sr * 4);
+    g.fillStyle = sg; g.beginPath(); g.arc(sx, sy, sr, 0, 7); g.fill();
     g.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < 7; i++) { const y = sy - sr * 0.05 + i * sr * 0.16, h = sr * (0.02 + i * 0.012); g.fillRect(sx - sr, y, sr * 2, h); }
     g.globalCompositeOperation = 'source-over';
@@ -4622,17 +4636,18 @@ const BoardArt = (() => {
   function synthAnimate(g, N, t, o) {
     const H = N * 0.56, s = N / 512, cx = N / 2, [r1, g1, b1] = hex(o.top), [r2, g2, b2] = hex(o.bottom);
     g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-    g.shadowBlur = 8 * s;
+    // each line is a faint wide stroke for its glow, then the line (canvas shadows were slow and much brighter on iPhones)
+    const glowLine = (w, a) => { const k = g.globalAlpha; g.globalAlpha = k * 0.22 * a; g.lineWidth = w * 5; g.stroke(); g.globalAlpha = k * 0.4 * a; g.lineWidth = w * 2.4; g.stroke(); g.globalAlpha = k; g.lineWidth = w; g.stroke(); };
+    g.strokeStyle = `rgba(${r2}, ${g2}, ${b2}, 0.55)`;
     for (let i = -14; i <= 14; i++) {   // lines running to the vanishing point
-      g.strokeStyle = `rgba(${r2}, ${g2}, ${b2}, 0.55)`; g.shadowColor = `rgb(${r2}, ${g2}, ${b2})`; g.lineWidth = 1.2 * s;
-      g.beginPath(); g.moveTo(cx + i * N * 0.012, H); g.lineTo(cx + i * N * 0.16, N); g.stroke();
+      g.beginPath(); g.moveTo(cx + i * N * 0.012, H); g.lineTo(cx + i * N * 0.16, N); glowLine(1.2 * s, 1);
     }
     const u = (t * 0.00005) % 1;   // cross lines gliding slowly towards us
     for (let j = 0; j < 14; j++) {
       const z = (j + 1 - u) / 14, y = H + (N - H) * Math.pow(1 - z, 2.4), a = Math.min(1, (y - H) / (N * 0.05));
       const mix = (y - H) / (N - H), R = r1 + (r2 - r1) * mix | 0, G = g1 + (g2 - g1) * mix | 0, B = b1 + (b2 - b1) * mix | 0;
-      g.strokeStyle = `rgba(${R}, ${G}, ${B}, ${0.6 * a})`; g.shadowColor = `rgb(${R}, ${G}, ${B})`; g.lineWidth = (0.6 + 1.4 * mix) * s;
-      g.beginPath(); g.moveTo(0, y); g.lineTo(N, y); g.stroke();
+      g.strokeStyle = `rgba(${R}, ${G}, ${B}, ${0.6 * a})`;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(N, y); glowLine((0.6 + 1.4 * mix) * s, 1);
     }
     g.restore();
   }
@@ -4659,7 +4674,7 @@ const BoardArt = (() => {
       sc = document.createElement('canvas'); wrap.appendChild(sc); document.body.prepend(wrap); sctx = sc.getContext('2d');
       window.addEventListener('resize', () => { clearTimeout(sceneTimer); sceneTimer = setTimeout(() => { if (sceneOn) render(); }, 160); });
     }
-    const M = Math.max(256, Math.min(1000, Math.round(Math.max(window.innerWidth, window.innerHeight) * 0.7))), P = Math.min(400, M);   // (the scene is shown blurred, so it is painted small)
+    const M = sceneSize(), P = Math.min(400, M);   // (the scene is shown blurred, so it is painted small)
     if (sc.width !== M) { sc.width = sc.height = M; sst = {}; }
     sceneSurf = cached(`scene|${spec.kind}|${spec.seed}|${P}`, () => SCENES[spec.kind].surface(P, spec));
   }
@@ -4687,6 +4702,7 @@ const BoardArt = (() => {
   const pixelSize = (el, cap) => Math.max(64, Math.min(cap, Math.round(el.clientWidth * Math.min(2, window.devicePixelRatio || 1))));
 
   function render() {
+    if (bakeFirst()) return;
     cancelAnimationFrame(raf); raf = 0;
     sceneSetup();
     const board = document.getElementById('board');
@@ -4724,9 +4740,79 @@ const BoardArt = (() => {
     if (cv) cv.style.mixBlendMode = K && K.overlay ? K.overlay : '';
     render();
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && spec) render(); else cancelAnimationFrame(raf); });
-  return { set, mount, render, scene };
-})();
+  if (!WORKER) document.addEventListener('visibilitychange', () => { if (!document.hidden && spec) render(); else cancelAnimationFrame(raf); });
+
+  // ---- Background painting (speed, 2026-12-15) ----
+  // The textures are painted pixel by pixel, which took up to a second for Marble and froze the page while it ran.
+  // Now a worker running this same code paints them; until they arrive a new board shows in its plain colours,
+  // then its texture fades in. If workers aren't available (or one fails) everything is painted here as before.
+  function _bake({ N, F, band, P, M, id, ...o }) {   // (worker side) paint everything a board needs, return what was made
+    const { kind, seed } = o, before = new Set(made.keys()), K = KINDS[kind], S = SCENES[kind];
+    if (K && N) {
+      surf = cached(`${kind}|${seed}|${N}`, () => K.surface(N, o));
+      if (K.frame && F) cached(`${kind}|${seed}|${F}|frame`, () => K.frame(F, o, band).toDataURL('image/jpeg', 0.92));
+      if (K.animate) { st = {}; const c = canvasOf(N); K.animate(c.getContext('2d'), N, 1000, o); }   // (makes its sprites)
+    }
+    if (S && P) {
+      surf = cached(`scene|${kind}|${seed}|${P}`, () => S.surface(P, o));
+      if (S.animate && M) { st = {}; const c = canvasOf(M); S.animate(c.getContext('2d'), M, 1000, o); }
+    }
+    st = {}; surf = null;
+    return [...made].filter(([k]) => !before.has(k));
+  }
+  let wk = null, wkDead = WORKER || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined';
+  const wkDone = new Map(), wkPending = new Set(), wkFail = new Set(); let wkSeq = 0;   // (wkFail: boards the worker couldn't paint, painted here instead)
+  function worker() {
+    if (wk || wkDead) return wk;
+    try {
+      const src = 'self.window=self;self.document={createElement:()=>new OffscreenCanvas(1,1),addEventListener(){},getElementById:()=>null,hidden:true};'
+        + 'OffscreenCanvas.prototype.toDataURL=function(){return {__c:this};};'
+        + `const BA=(${makeBoardArt.toString()})(true);`
+        + 'const isC=(v)=>v&&typeof v.getContext==="function";'
+        + 'onmessage=async(e)=>{try{const out=BA._bake(e.data),list=[],tr=[];'
+        + 'for(const [k,v] of out){if(v&&v.__c){list.push([k,"blob",await v.__c.convertToBlob({type:"image/jpeg",quality:.92})]);}'
+        + 'else if(isC(v)&&!(v.width*v.height)){list.push([k,"empty",v.width,v.height]);}'
+        + 'else if(isC(v)){const ex={};for(const p of Object.keys(v)){if(isC(v[p])){v[p].getContext("2d");ex[p]=await createImageBitmap(v[p]);tr.push(ex[p]);}}v.getContext("2d");const b=await createImageBitmap(v);tr.push(b);list.push([k,"bmp",b,ex]);}}'
+        + 'postMessage({id:e.data.id,list},tr);}catch(err){postMessage({id:e.data.id,err:String(err)});}};';
+      wk = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      wk.onmessage = (e) => {
+        const { id, list, err } = e.data, done = wkDone.get(id); wkDone.delete(id);
+        if (err || !list) { if (done) done.fail = true; }
+        else for (const [k, type, v, ex] of list) {
+          if (made.has(k)) continue;
+          made.set(k, type === 'blob' ? URL.createObjectURL(v) : type === 'empty' ? canvasOf(v, ex) : Object.assign(v, ex || {}));
+          if (made.size > 20) made.delete(made.keys().next().value);
+        }
+        if (done) done();
+      };
+      wk.onerror = () => { wkDead = true; const all = [...wkDone.values()]; wkDone.clear(); all.forEach((f) => { f.fail = true; f(); }); };
+    } catch (e) { wkDead = true; wk = null; }
+    return wk;
+  }
+  const sceneSize = () => Math.max(256, Math.min(1000, Math.round(Math.max(window.innerWidth, window.innerHeight) * 0.7)));
+  function bakeFirst() {   // true while this board's paint is on its way from the worker
+    if (WORKER || wkDead || !spec || wkFail.has(spec.kind)) return false;
+    const board = document.getElementById('board'), K = KINDS[spec.kind], S = SCENES[spec.kind], job = { ...spec }, keys = [];
+    if (cv && board && cv.clientWidth && K) {
+      job.N = pixelSize(cv, 1400); keys.push(`${spec.kind}|${spec.seed}|${job.N}`);
+      if (K.frame) { job.F = pixelSize(board, 1200); job.band = Math.ceil(job.F * 16 / Math.max(1, board.clientWidth)) + 2; keys.push(`${spec.kind}|${spec.seed}|${job.F}|frame`); }
+    }
+    if (sceneOn && S) { job.M = sceneSize(); job.P = Math.min(400, job.M); keys.push(`scene|${spec.kind}|${spec.seed}|${job.P}`); }
+    if (!keys.length || keys.every((k) => made.has(k)) || !worker()) return false;
+    const jid = JSON.stringify(job);
+    if (!wkPending.has(jid)) {
+      wkPending.add(jid); const n = ++wkSeq;
+      const fin = () => { wkPending.delete(jid); if (fin.fail) wkFail.add(job.kind); if (spec && spec.kind === job.kind) { render(); if (cv) cv.style.opacity = ''; } };
+      wkDone.set(n, fin); wk.postMessage({ ...job, id: n });
+    }
+    // meanwhile: a new board shows its plain colours (its frame too); a resized one keeps the picture it has
+    if (cv && (!surf || surf.key !== spec.kind)) { cv.style.opacity = '0'; cancelAnimationFrame(raf); if (board) board.style.removeProperty('--board-art-frame'); }
+    return true;
+  }
+  if (!WORKER) setTimeout(worker, 0);   // start it early, so the first board is already on its way
+  return { set, mount, render, scene, _bake, _state: () => ({ worker: !!wk, off: wkDead, pending: wkPending.size, cached: made.size }) };
+}
+const BoardArt = makeBoardArt(false);
 const CPU_TAUNT_START_MS = 11000;
 const CPU_TAUNT_STAGE_TWO_MS = 26000;
 const CPU_TAUNT_STAGE_THREE_MS = 45000;
@@ -5836,10 +5922,10 @@ function scoreMoveHeuristic(state, move) {
 }
 
 function negamax(state, depth, alpha, beta, sideSign) {
+  if (depth === 0) return sideSign * evaluateState(state);   // (checked first: the moves were being worked out at every leaf and never used)
   const legal = generateLegalMoves(state, state.turn);
   const inCheck = isKingInCheck(state, state.turn);
 
-  if (depth === 0) return sideSign * evaluateState(state);
   if (legal.length === 0) {
     if (inCheck) return -999999 + (4 - depth);
     return 0;
@@ -5874,9 +5960,13 @@ function aiChooseMove() {
   if (legal.length >= 36 && depth > 2) depth = 3;
 
   const sideSign = turn === WHITE ? 1 : -1;
+  // Hard only needs the best move, so each move is searched just far enough to show it isn't better than the best so far
+  // (same move chosen, far less searching). Medium picks among its top three, so it still scores every move fully.
+  let bestSoFar = -Infinity;
   const ranked = legal.map(mv => {
     const next = applyMoveToState(state, mv);
-    const val = -negamax(next, depth - 1, -Infinity, Infinity, -sideSign);
+    const val = -negamax(next, depth - 1, -Infinity, difficulty === 'MASTER' ? -bestSoFar : Infinity, -sideSign);
+    if (val > bestSoFar) bestSoFar = val;
     return { mv, val };
   });
 
