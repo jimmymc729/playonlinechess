@@ -9519,6 +9519,8 @@ wireStatsUi();
   #fr-code-in::placeholder { text-transform: none; font-size: 15px; color: var(--f-soft); opacity: 0.75; font-weight: 500; }
   .fr-list { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--f-line); padding-top: 12px; }
   .fr-game { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; } .fr-game span { font-size: 13px; font-weight: 500; color: var(--f-soft); }
+  .fr-game.up { border-color: #35c48f; } .fr-game.up span { color: var(--f-accent); font-weight: 700; } html[data-mode="light"] .fr-game.up span { color: #14724f; }
+  #fr-bar [data-act] { white-space: nowrap; } @media (max-width: 600px) { #fr-bar [data-act] span { display: none; } }
   #fr-veil .fr-bot { margin: 0 auto; width: 72px; height: 72px; } #fr-veil .fr-bot .cpu-face { transform: scale(0.818) !important; }
   #fr-emotes { position: fixed; z-index: 60; display: grid; grid-template-columns: repeat(4, 46px); gap: 4px; padding: 8px; background: var(--f-bg); border: 1px solid var(--f-line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); }
   #fr-emotes button { width: 46px; height: 46px; font-size: 25px; line-height: 1; border: 0; border-radius: 9px; background: transparent; cursor: pointer; } #fr-emotes button:hover, #fr-emotes button:focus-visible { background: var(--f-raise); }
@@ -9527,6 +9529,7 @@ wireStatsUi();
   @keyframes fr-in { from { opacity: 0; } }
   body.fr-on #reset-btn, body.fr-on #share-btn { display: none !important; }
   @media (max-height: 480px) { #fr-line { display: none; } .fr-bot { width: 34px; height: 34px; } .fr-bot .cpu-face { transform: scale(0.386) !important; } #fr-bar .fr-btn { min-height: 36px; } #fr-card { gap: 9px; padding: 16px; } #fr-card[data-kind="menu"] { display: grid; grid-template-columns: 1fr 1fr; } #fr-card[data-kind="menu"] > :is(h2, p) { grid-column: 1 / -1; } }
+  @media (max-width: 340px) { #fr-bar.tell .fr-bot { display: none; } }
   @media (max-width: 380px) { #fr-bar { gap: 7px; } #fr-status { font-size: 14px; } }
   @media (prefers-reduced-motion: reduce) { .fr-pop, #fr-veil, #fr-bar.nudge #fr-status { animation-duration: 0.01s; } .fr-pop { animation: none; } }
 </style>
@@ -9581,7 +9584,7 @@ const Friend = (() => {
   const API = LOCAL ? `${location.origin}/live` : `https://live.${A.site}`;
   const KEY = A.game + '_friend_games_v1', CODE_RE = /^[A-Z]{3,8}-[1-9]\d{2}$/, EMOTES = ['👋', '😀', '😮', '🤔', '👏', '😅', '🙈', '🤝'];
   const SITE = { checkers: ['checkers', 'playonlinecheckers.org'], chess: ['chess', 'playonlinechess.org'], connect4: ['Connect 4', 'connect4game.com'] };
-  let on = false, parked = false, code = '', st = null, ws = null, tries = 0, retry = null, beat = null, lastHeard = 0, joining = false, wantJoin = false, byCode = false;
+  let on = false, parked = false, code = '', st = null, ws = null, tries = 0, retry = null, beat = null, lastHeard = 0, joining = false, wantJoin = false, byCode = false, nudged = '', listJob = null, leftAt = 0, nudgedBy = '';
   let round = -1, pumping = false, pumpAgain = false, sentKey = '', endShown = '', line = '', mood = 'idle', was = null, focusBack = null, title0 = document.title, reached = false;
 
   // ---- what the robot says. He's the host: he never takes a side. ----
@@ -9607,6 +9610,17 @@ const Friend = (() => {
   // or copied (once per game), friend_open = somebody opened an invite, friend_join = they joined it (method: link or code).
   const log = (name, p) => { if (LOCAL) return; try { if (typeof gtag === 'function') gtag('event', name, { mode: 'friend', ...p }); } catch {} };
 
+  // whose turn is it, for the list of games: what we last knew, then what the server says (asking doesn't show you as here)
+  const turnWord = (g) => g.gone ? 'Cleared away' : g.over ? (g.again ? 'Wants a rematch' : 'Finished') : !g.joined ? 'Waiting for friend' : g.turn ? 'Your turn' : "Friend's turn";
+  const isUp = (g) => !g.gone && (g.over ? !!g.again : !!g.joined && !!g.turn);
+  async function askTurns() {
+    const g = games(), list = Object.keys(g).filter(c => g[c].token).map(c => [c, g[c].token]); if (!list.length) return {};
+    const r = await fetch(API + '/turns', { method: 'POST', body: JSON.stringify(list.slice(0, 20)), signal: AbortSignal.timeout ? AbortSignal.timeout(9000) : undefined }); if (!r.ok) throw new Error('down');
+    const news = await r.json(), all = games();
+    for (const c in news) if (all[c]) { if (news[c].gone) delete all[c]; else Object.assign(all[c], news[c]); }
+    try { localStorage.setItem(KEY, JSON.stringify(all)); } catch {} return news;
+  }
+
   // ---- connection ----
   const send = (o) => { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; };
   const live = () => !!(ws && ws.readyState === 1 && reached);
@@ -9621,7 +9635,7 @@ const Friend = (() => {
     beat = setInterval(() => { if (ws !== sock || sock.readyState !== 1) return; if (Date.now() - lastHeard > 50000) return sock.close(); sock.send('ping'); }, 20000);
   }
   const redial = () => { if (code && document.visibilityState !== 'hidden' && (!ws || ws.readyState > 1 || Date.now() - lastHeard > 45000)) { tries = 0; dial(); } };
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') { document.title = title0; redial(); if (on) pump(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') { document.title = title0; redial(); if (on) pump(); freshenList(); } });
   window.addEventListener('online', redial);
 
   function hear(m) {
@@ -9642,7 +9656,8 @@ const Friend = (() => {
     if (first) { if (joining) return; joining = true; await enter(); joining = false; if (!on) return; }
     const him = 1 - st.you, prev = was; was = { joined: st.joined, here: st.on[him], n: st.moves.length, round: st.round, draw: st.draw, again: st.again[him] };
     if (m.bad) sentKey = '';
-    remember(code, { over: !!st.over, turn: myTurn(), joined: st.joined });
+    if (prev && prev.here && !st.on[him]) { leftAt = Date.now(); setTimeout(drawBar, 2600); }   // (a refresh isn't leaving)
+    remember(code, { over: !!st.over, turn: myTurn(), joined: st.joined, again: !!st.over && st.again[him] });
     if (prev && !prev.joined && st.joined) { say('joined', 'happy'); ping('👋', 'YOUR FRIEND IS HERE'); if ($('fr-card')?.dataset.kind === 'invite') shut(); }
     else if (!prev) say(st.joined ? (st.on[him] ? 'joined' : 'away') : 'wait', st.joined ? 'happy' : 'idle');
     else if (prev.round !== st.round) { shut(); say('joined', 'happy'); }
@@ -9656,6 +9671,9 @@ const Friend = (() => {
   }
 
   const myTurn = () => !!st && !st.over && (st.first + st.moves.length) % 2 === st.you;
+  // it's their move and they aren't looking: nothing will reach them unless you tell them (this takes the reactions' place, as nobody would see one)
+  const tellThem = () => live() && st.joined && !st.over && !myTurn() && !st.on[1 - st.you] && Date.now() - leftAt >= 2500;
+  const turnKey = () => `${code}:${st.round}:${st.moves.length}`;
   const mySide = () => A.sides[st.you === st.first ? 0 : 1];
   const sideOf = (seat) => A.sides[seat === st.first ? 0 : 1];
   const nap = (ms) => new Promise(r => setTimeout(r, ms));
@@ -9730,12 +9748,12 @@ const Friend = (() => {
   const link = () => `${LOCAL ? location.origin + location.pathname : 'https://' + A.site + '/'}#g=${code}`;
   function invited(method) { const g = games()[code]; if (!g || g.invited || !st || st.you !== 0 || st.joined) return; remember(code, { invited: true }); log('friend_invite', { method }); }
   async function share(nudge) {
+    const sent = (how) => { if (nudge) { nudged = turnKey(); nudgedBy = how; log('share', { content_type: 'nudge', method: how }); drawBar(); } else invited(how); };
     const text = nudge ? `Your move in our ${A.name} game! ${link()}` : `Play ${A.name} with me! Tap the link, or enter the code ${code} under Play a Friend. ${link()}`;
-    if (nudge) log('share', { content_type: 'nudge' });
-    if (navigator.share) { try { await navigator.share({ text }); if (!nudge) invited('share'); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-    copy(text, !nudge);
+    if (navigator.share) { try { await navigator.share({ text }); sent('share'); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    copy(text, sent);
   }
-  async function copy(text, invite) { let ok = false; try { ok = await copyText(text); } catch {} if (ok && invite) invited('copy'); if (ok) ping('🔗', 'COPIED. NOW SEND IT TO YOUR FRIEND'); else window.prompt('Copy this:', text); }
+  async function copy(text, sent) { let ok = false; try { ok = await copyText(text); } catch {} if (ok && sent) sent('copy'); if (ok) ping('🔗', 'COPIED. NOW SEND IT TO YOUR FRIEND'); else window.prompt('Copy this:', text); }
   function ping(_icon, words) { showAnnouncement(words, '', A.tone, 1900); }
 
   // ---- dialogs ----
@@ -9753,19 +9771,34 @@ const Friend = (() => {
   const fail = (t) => { const e = $('fr-card')?.querySelector('.fr-err'); if (e) e.textContent = t; };
   function doorError(t) { if (!$('fr-card') || $('fr-card').dataset.kind === 'wait') { const c = code; code = ''; showStart(t); if (c && $('fr-code-in')) $('fr-code-in').value = c; } else { fail(t); $('fr-card').querySelectorAll('[disabled]').forEach(b => { b.disabled = false; }); } }
 
+  const gameRow = (c, g) => `<button class="fr-btn fr-game${isUp(g) ? ' up' : ''}" data-track="friend-saved-game" data-c="${c}"><b>${c}</b><span>${turnWord(g)}</span></button>`;
+  function openRow(b) { b.addEventListener('click', () => { sfxClick(); const c = b.dataset.c; dialog(`<h2>Opening ${c}…</h2><button class="fr-btn" data-no>Cancel</button>`, 'wait'); tap('[data-no]', () => { if (!on) quit(); shut(); }); open(c); }); }
+  // correct the words in place, so nothing moves under a finger; a game that's now waiting for you but wasn't listed goes at the end
+  async function freshenList() {
+    const list = $('fr-card')?.querySelector('.fr-list'); if (!list || document.visibilityState === 'hidden') return;
+    let news; try { news = await askTurns(); } catch { return; }
+    if (!list.isConnected) return;
+    const g = games();
+    for (const c in news) {
+      const b = list.querySelector(`[data-c="${c}"]`), now = news[c].gone ? news[c] : g[c];
+      if (b) { const w = turnWord(now), s = b.querySelector('span'); if (s.textContent !== w) s.textContent = w; b.classList.toggle('up', isUp(now)); b.disabled = !!now.gone; }
+      else if (now && c !== code && isUp(now)) { list.insertAdjacentHTML('beforeend', gameRow(c, now)); openRow(list.lastElementChild); }
+    }
+  }
   function showStart(err = '') {
-    const g = games(), mine = Object.keys(g).filter(c => g[c].token && c !== code).sort((a, b) => g[b].at - g[a].at).slice(0, 4);
+    const g = games(), mine = Object.keys(g).filter(c => g[c].token && c !== code).sort((a, b) => isUp(g[b]) - isUp(g[a]) || g[b].at - g[a].at).slice(0, 4);
     dialog(`${botHtml('happy')}<h2>Play a Friend</h2><p>One link for the whole game. Play live, or take your turns whenever you like.</p><p class="fr-err" role="alert"></p>
       <button class="fr-btn main" data-new>Start a new game</button>
       <form class="fr-row"><input id="fr-code-in" aria-label="Game code" placeholder="Type a code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="fr-btn" data-join type="submit">Join</button></form>
-      ${mine.length ? `<div class="fr-list">${mine.map(c => `<button class="fr-btn fr-game" data-track="friend-saved-game" data-c="${c}"><b>${c}</b><span>${g[c].over ? 'Finished' : !g[c].joined ? 'Waiting for friend' : g[c].turn ? 'Your turn' : "Friend's turn"}</span></button>`).join('')}</div>` : ''}
+      ${mine.length ? `<div class="fr-list">${mine.map(c => gameRow(c, g[c])).join('')}</div>` : ''}
       <button class="fr-btn" data-x>${on ? 'Back to game' : 'Close'}</button>`, 'start');
     fail(err); tap('[data-new]', create);
     $('fr-card').querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault(); sfxClick(); const m = /([A-Za-z]{3,8})[\s\-–—_]*([1-9]\d{2})\s*$/.exec($('fr-code-in').value.trim()), c = m ? `${m[1].toUpperCase()}-${m[2]}` : '';
       if (!CODE_RE.test(c)) return fail('Codes are a word and three numbers, like KING-427.');
       dialog(`<h2>Finding ${c}…</h2><p class="fr-err" role="alert"></p><button class="fr-btn" data-no>Cancel</button>`, 'wait'); tap('[data-no]', () => { const now = on; if (!now) quit(); shut(); }); open(c, true); });
-    $('fr-card').querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { sfxClick(); const c = b.dataset.c; dialog(`<h2>Opening ${c}…</h2><button class="fr-btn" data-no>Cancel</button>`, 'wait'); tap('[data-no]', () => { if (!on) quit(); shut(); }); open(c); }));
+    $('fr-card').querySelectorAll('[data-c]').forEach(openRow);
+    clearInterval(listJob); if (mine.length) { freshenList(); listJob = setInterval(() => { if ($('fr-card')?.dataset.kind === 'start') freshenList(); else clearInterval(listJob); }, 15000); }
   }
   function showDoor(c) {
     try { const k = KEY + ':open'; if (sessionStorage.getItem(k) !== c) { sessionStorage.setItem(k, c); log('friend_open'); } } catch { log('friend_open'); }
@@ -9776,12 +9809,12 @@ const Friend = (() => {
     dialog(`<h2>Invite your friend</h2><p>Send the link, or have them type this code under Play a Friend.</p><div class="fr-code">${code}</div>
       <button class="fr-btn main" data-s>Send the link</button><div class="fr-row"><button class="fr-btn" data-l>Copy link</button><button class="fr-btn" data-x>Go to the board</button></div>
       <p class="fr-note">${myTurn() ? 'You go first. Make your move now, or wait for them.' : 'Your move is made. It will be waiting for them.'}</p>`, 'invite');
-    tap('[data-s]', () => share()); tap('[data-l]', () => copy(link(), true));
+    tap('[data-s]', () => share()); tap('[data-l]', () => copy(link(), invited));
   }
   function showMenu() {
     const playing = st.joined && !st.over;
     dialog(`<h2>${code}</h2>${st.joined ? '' : '<p>Your friend hasn\'t joined yet.</p>'}
-      ${!st.joined ? '<button class="fr-btn main" data-i>Invite your friend</button>' : `<button class="fr-btn" data-n>${!st.over && !myTurn() ? 'Nudge your friend' : 'Send the link again'}</button>`}
+      ${!st.joined ? '<button class="fr-btn main" data-i>Invite your friend</button>' : `<button class="fr-btn" data-n>${!st.over && !myTurn() ? "Tell them it's their turn" : 'Send the link again'}</button>`}
       ${playing && A.game !== 'connect4' ? `<button class="fr-btn" data-d ${st.draw === st.you ? 'disabled' : ''}>${st.draw === st.you ? 'Draw offered' : 'Offer a draw'}</button>` : ''}
       ${playing ? '<button class="fr-btn warn" data-r>Resign</button>' : ''}
       <button class="fr-btn" data-o>Leave the board</button><button class="fr-btn" data-x>Back to game</button>
@@ -9809,15 +9842,18 @@ const Friend = (() => {
       b = document.createElement('div'); b.id = 'fr-bar'; b.innerHTML = `${botHtml()}<div id="fr-words"><div id="fr-status" role="status"><i></i><b></b></div><div id="fr-line"></div></div><button class="fr-btn" data-act></button><button class="fr-btn icon" data-emo aria-label="Send a reaction">🙂</button><button class="fr-btn icon" data-more aria-label="Game options">⋯</button>`;
       $('topbar').append(b); requestAnimationFrame(sizeBoard);
       b.querySelector('[data-more]').onclick = () => { sfxClick(); showMenu(); }; b.querySelector('[data-emo]').onclick = (e) => { sfxClick(); pickEmote(e.currentTarget); };
-      b.querySelector('[data-act]').onclick = () => { sfxClick(); if (!st.joined) showInvite(); else if (st.over) showEndAgain(); };
+      b.querySelector('[data-act]').onclick = () => { sfxClick(); if (!st.joined) showInvite(); else if (st.over) showEndAgain(); else if (tellThem()) share(true); };
     }
     const here = st.on[1 - st.you], mine = myTurn() && A.moves().length === st.moves.length;
-    b.classList.toggle('mine', mine);
+    const tell = tellThem(), told = nudged === turnKey(); b.classList.toggle('mine', mine); b.classList.toggle('tell', tell);
     b.querySelector('#fr-status i').className = here ? 'on' : ''; b.querySelector('#fr-status i').title = here ? 'Your friend is here' : 'Your friend is away';
-    b.querySelector('#fr-status b').textContent = !live() ? 'Reconnecting…' : st.over ? (st.over.winner == null ? 'Draw' : st.over.winner === st.you ? 'You won' : 'Friend won') : mine ? 'Your turn' : !st.joined ? 'Waiting for your friend' : `Friend's turn${here ? '' : ' (away)'}`;
-    b.querySelector('#fr-line').textContent = line;
+    b.querySelector('#fr-status b').textContent = !live() ? 'Reconnecting…' : st.over ? (st.over.winner == null ? 'Draw' : st.over.winner === st.you ? 'You won' : 'Friend won') : mine ? 'Your turn' : !st.joined ? 'Waiting for your friend' : `Friend's turn${here || tell ? '' : ' (away)'}`;
+    b.querySelector('#fr-line').textContent = tell ? (told ? (nudgedBy === 'copy' ? 'COPIED. PASTE IT TO YOUR FRIEND.' : 'MESSAGE SENT. NOW WE WAIT.') : "THEY'RE AWAY. LET THEM KNOW?") : line;
     const f = b.querySelector('.cpu-face'); if (f.dataset.emotion !== mood) f.dataset.emotion = mood;
-    const act = b.querySelector('[data-act]'), word = !st.joined ? 'Invite' : st.over ? 'Rematch' : ''; act.textContent = word; act.style.display = word ? '' : 'none'; b.querySelector('[data-emo]').style.display = st.joined ? '' : 'none';
+    const act = b.querySelector('[data-act]'), word = !st.joined ? 'Invite' : st.over ? 'Rematch' : tell ? (told ? 'Tell again' : `Tell them<span> it's their turn</span>`) : '';
+    if (act.dataset.w !== word) { act.dataset.w = word; act.innerHTML = word; } act.classList.toggle('main', tell && !told); act.style.display = word ? '' : 'none';
+    if (tell) act.setAttribute('aria-label', told ? "Tell your friend again that it's their turn" : "Tell your friend it's their turn"); else act.removeAttribute('aria-label');
+    b.querySelector('[data-emo]').style.display = st.joined && !tell ? '' : 'none';
   }
   const showEndAgain = () => { endShown = ''; showEnd(); };
   function pickEmote(btn) {
