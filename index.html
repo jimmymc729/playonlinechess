@@ -618,6 +618,10 @@
     border-bottom: 2px solid var(--cpu-chat-border);
     transform: translateX(-50%) rotate(45deg);
   }
+  .panel-left .cpu-avatar.cpu-boardside.cpu-tight .cpu-chat { left: auto; right: 0; top: calc(100% + 12px); bottom: auto; transform: none; width: max-content; max-width: var(--bubble-room); }
+  .panel-left .cpu-avatar.cpu-boardside.cpu-tight .cpu-chat::after { left: auto; right: 34px; top: -8px; bottom: auto; transform: rotate(225deg); }
+  .panel-right .cpu-avatar.cpu-boardside.cpu-tight .cpu-chat { left: 0; right: auto; top: auto; bottom: calc(100% + 12px); transform: none; width: max-content; max-width: var(--bubble-room); }
+  .panel-right .cpu-avatar.cpu-boardside.cpu-tight .cpu-chat::after { left: 34px; right: auto; top: auto; bottom: -8px; transform: rotate(45deg); }
 
   .cpu-chat.hidden {
     display: none;
@@ -2024,7 +2028,7 @@
 
   #celebration-canvas.hidden { display: none; }
 
-  @media (max-width: 700px) {
+  @media (max-width: 700px), (max-width: 1000px) and (max-aspect-ratio: 11/10) {
     #game-insights {
       display: none;
     }
@@ -2250,12 +2254,13 @@
   html[data-mode="dark"] #display-btn { color: #c9dcff; }
   html[data-mode="immersive"] #display-btn { color: #ffe9a8; }
   #scene { display: none; }
-  @media (max-width: 700px) {
+  @media (max-width: 700px), (max-width: 1000px) and (max-aspect-ratio: 11/10) {
     #display-btn { height: 36px; min-height: 36px; width: auto; min-width: 36px; padding: 0 8px 0 7px; gap: 5px; border-radius: 9px; justify-self: end; }
     .dm-icon { width: 16px; height: 16px; }
     .dm-pre { display: none; }   /* phones: just the mode's name */
     .dm-label { font-size: 11px; }
   }
+  @media (min-width: 701px) and (max-width: 900px) { .dm-pre { display: none; } }   /* sideways phones: keeps the sound button on the screen */
   @media (max-width: 359px) { .dm-label { display: none; } #display-btn { padding: 0; width: 36px; } }   /* the smallest phones: icon only, as there's no room */
 
   /* Light: a bright, airy page; the boards themselves don't change */
@@ -2478,7 +2483,7 @@
     background: #ff6b5e; box-shadow: 0 0 0 2px #061225;
   }
   html[data-mode="light"] .new-dot::after { box-shadow: 0 0 0 2px #fff; }
-  @media (max-width: 700px) { #puzzle-btn, #stats-btn { display: none; } }
+  @media (max-width: 700px), (max-width: 1000px) and (max-aspect-ratio: 11/10) { #puzzle-btn, #stats-btn { display: none; } }
   html[data-mode="light"] #puzzle-btn, html[data-mode="light"] #stats-btn { background: #f5f7fb; color: #14233a; border-color: #c9d4e2; }
   html[data-mode="immersive"][data-board] #puzzle-btn, html[data-mode="immersive"][data-board] #stats-btn {
     background-color: color-mix(in srgb, var(--rb-shell) 40%, rgba(255, 255, 255, 0.06)); border-color: var(--im-line); color: var(--im-text);
@@ -5521,7 +5526,7 @@ function positionInsightsNearBoard() {
   if (!insights) return;
   insights.classList.remove('strip');
   insights.style.width = '';
-  if (onePlayer && window.innerWidth <= 700) {
+  if (onePlayer && phoneLayout()) {
     // phones: the moves run as one slim row just under the board (they used to be hidden, leaving the space empty)
     const b = document.getElementById('board')?.getBoundingClientRect();
     if (b && b.width > 20) {
@@ -5529,13 +5534,13 @@ function positionInsightsNearBoard() {
       insights.classList.remove('hidden');
       insights.style.left = `${Math.round(b.left)}px`;
       insights.style.top = `${Math.round(b.bottom + 8)}px`;
-      insights.style.width = `${Math.round(b.width)}px`;
+      insights.style.width = `${Math.round(b.width) - stripTrim}px`;
       const tape = document.getElementById('moves-tape');
       if (tape) tape.scrollLeft = tape.scrollWidth;
       return;
     }
   }
-  if (!onePlayer || window.innerWidth <= 700) {
+  if (!onePlayer || phoneLayout()) {
     insights.classList.add('hidden');
     insights.style.left = '';
     insights.style.top = '';
@@ -6095,14 +6100,16 @@ function getCpuSide() {
 function clearCpuBoardsidePlacement() {
   const avatars = document.querySelectorAll('.cpu-avatar');
   avatars.forEach((avatar) => {
-    avatar.classList.remove('cpu-boardside', 'cpu-mobile');
+    avatar.classList.remove('cpu-boardside', 'cpu-mobile', 'cpu-tight');
     avatar.style.left = '';
     avatar.style.top = '';
     avatar.style.transform = '';
   });
 }
 
+let stripTrim = 0;
 function positionCpuAvatarNearBoard() {
+  stripTrim = 0;
   clearCpuBoardsidePlacement();
   const cpuSide = getCpuSide();
   if (!cpuSide) return;
@@ -6124,7 +6131,7 @@ function positionCpuAvatarNearBoard() {
   const avatarH = Math.max(74, measured.height || avatar.offsetHeight || 96);
 
   const square = boardRect.width / 8;
-  const isMobile = window.innerWidth <= 700;
+  const isMobile = phoneLayout();
 
   if (isMobile) {
     avatar.classList.add('cpu-mobile');   // its speech bubble then opens toward the middle of the screen, not off the edge
@@ -6135,7 +6142,7 @@ function positionCpuAvatarNearBoard() {
       : (boardRect.right - square * 0.45);
     const rawY = cpuSide === BLACK
       ? (boardRect.top - 10 - avatarH * 0.5)
-      : (boardRect.bottom + 10 + avatarH * 0.5);
+      : (boardRect.bottom + 58 + avatarH * 0.5);   // (below the move strip, not on it)
 
     const minX = 8 + avatarW * 0.5;
     const maxX = window.innerWidth - 8 - avatarW * 0.5;
@@ -6148,6 +6155,9 @@ function positionCpuAvatarNearBoard() {
     avatar.style.left = `${Math.round(anchorX)}px`;
     avatar.style.top = `${Math.round(anchorY)}px`;
     avatar.style.transform = 'translate(-50%, -50%)';
+    // the shortest phones: no room to sit below the move strip, so the strip stops short of him
+    const tucked = cpuSide !== BLACK && anchorY - avatarH * 0.5 < boardRect.bottom + 50;
+    stripTrim = tucked ? Math.max(0, Math.round(boardRect.right - (anchorX - avatarW * 0.5) + 6)) : 0;
     return;
   }
 
@@ -6182,6 +6192,11 @@ function positionCpuAvatarNearBoard() {
   avatar.style.transform = cpuSide === BLACK
     ? 'translate(-100%, -50%)'
     : 'translate(0, -50%)';
+
+  // not enough room beside him for a readable bubble: it goes above or below him instead
+  const room = cpuSide === BLACK ? anchorX - avatarW : window.innerWidth - anchorX - avatarW;
+  avatar.classList.toggle('cpu-tight', room < 170);
+  avatar.style.setProperty('--bubble-room', `${Math.round(Math.min(220, avatarW + room - 10))}px`);
 }
 
 function setCpuFaceVisibility() {
@@ -7457,18 +7472,22 @@ function queueCpuMove(instant = false) {
   }, delay);
 }
 
+function phoneLayout() { return window.matchMedia('(max-width: 700px), (max-width: 1000px) and (max-aspect-ratio: 11/10)').matches; }
+
 function sizeBoard() {
   const wrap = document.getElementById('board-wrap');
-  const mobileCentered = window.innerWidth <= 700;
+  const mobileCentered = phoneLayout();
   wrap.classList.toggle('mobile-centered', mobileCentered);
   document.body.classList.toggle('cpu-strip', mobileCentered && onePlayer);   // (leaves room under the board for the phone move strip)
   const panelTop = document.getElementById('panel-left').offsetHeight;
   const panelBot = document.getElementById('panel-right').offsetHeight;
   const topbar = document.getElementById('topbar').offsetHeight;
   const vh = window.innerHeight;
-  const strip = (mobileCentered && onePlayer) ? 62 : 0;   // room for the phone move strip under the board
+  const roomy = mobileCentered && window.innerWidth > 700;   // an upright tablet, or a near-square window
+  wrap.classList.toggle('roomy', roomy && onePlayer);
+  const strip = (mobileCentered && onePlayer) ? (roomy ? 190 : 62) : 0;   // room for the phone move strip under the board (and the robot, when the window is squarer)
   const availableH = Math.max(220, vh - topbar - panelTop - panelBot - 26 - strip);
-  const availableW = Math.max(220, wrap.clientWidth - 16);
+  const availableW = Math.max(220, wrap.clientWidth - (onePlayer && !mobileCentered ? 2 * 174 : 16));
   const side = Math.floor(Math.min(availableH, availableW));
   const boardEl = document.getElementById('board');
   boardEl.style.width = side + 'px';
