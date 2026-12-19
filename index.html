@@ -104,6 +104,7 @@
   .more-games-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 16px auto 0; font-size: 13px; font-weight: 700; }
   .more-games-row > span { opacity: 0.7; margin-right: 2px; }
   .more-games-row .more-games { margin: 0; }
+  @media (max-width: 600px) { .more-games-row { flex-wrap: nowrap; gap: 6px; font-size: 12px; } .more-games-row > span, .more-games-row .more-games { white-space: nowrap; } .more-games-row .more-games { font-size: 12px; padding: 7px 10px; } .more-games-row .more-games span { display: none; } } @media (max-width: 359px) { .more-games-row > span { display: none; } }
 
   #topbar {
     padding:
@@ -2882,7 +2883,7 @@
         </div>
         <button class="mode-close-btn" id="mode-close-btn">Back to game</button>
       </div>
-      <div class="more-games-row"><span>More games</span><a class="more-games" href="https://playonlinecheckers.org" target="_blank" rel="noopener"><strong>Checkers</strong> <span aria-hidden="true">→</span></a><a class="more-games" href="https://connect4game.com" target="_blank" rel="noopener"><strong>Connect 4</strong> <span aria-hidden="true">→</span></a></div>
+      <div class="more-games-row"><span>More games</span><a class="more-games" href="https://playonlinecheckers.org" target="_blank" rel="noopener"><strong>Checkers</strong> <span aria-hidden="true">→</span></a><a class="more-games" href="https://connect4game.com" target="_blank" rel="noopener"><strong>Connect 4</strong> <span aria-hidden="true">→</span></a><a class="more-games" href="https://playonlinebattleship.com" target="_blank" rel="noopener"><strong>Sea Battle</strong> <span aria-hidden="true">→</span></a></div>
       <p class="site-credits">Chess pieces by <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces" target="_blank" rel="noopener">Cburnett</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></p>
       <div id="active-challenges" class="hidden">
         <h3>Active Link Challenges</h3>
@@ -9575,7 +9576,8 @@ function friendAdapter() {
 }
 // ============================================================
 // Play a Friend: one link or code for the whole game (2026-12-18)
-// Shared by the checkers, chess and Connect 4 sites. Edit online-play/client/friend.js, then run online-play/build.py.
+// Shared by the checkers, chess, Connect 4 and Sea Battle sites. Edit online-play/client/friend.js, then run online-play/build.py
+// (and seabattle-source/build.py).
 // The server keeps the game and checks every move; this keeps the board in step with it.
 // ============================================================
 const Friend = (() => {
@@ -9583,7 +9585,7 @@ const Friend = (() => {
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const API = LOCAL ? `${location.origin}/live` : `https://live.${A.site}`;
   const KEY = A.game + '_friend_games_v1', CODE_RE = /^[A-Z]{3,8}-[1-9]\d{2}$/, EMOTES = ['👋', '😀', '😮', '🤔', '👏', '😅', '🙈', '🤝'];
-  const SITE = { checkers: ['checkers', 'playonlinecheckers.org'], chess: ['chess', 'playonlinechess.org'], connect4: ['Connect 4', 'connect4game.com'] };
+  const SITE = { checkers: ['checkers', 'playonlinecheckers.org'], chess: ['chess', 'playonlinechess.org'], connect4: ['Connect 4', 'connect4game.com'], seabattle: ['Sea Battle', 'playonlinebattleship.com'] };
   let on = false, parked = false, code = '', st = null, ws = null, tries = 0, retry = null, beat = null, lastHeard = 0, joining = false, wantJoin = false, byCode = false, nudged = '', listJob = null, leftAt = 0, nudgedBy = '';
   let round = -1, pumping = false, pumpAgain = false, sentKey = '', endShown = '', line = '', mood = 'idle', was = null, focusBack = null, title0 = document.title, reached = false;
 
@@ -9599,6 +9601,7 @@ const Friend = (() => {
     over: ["GOOD GAME, BOTH OF YOU.", "I ENJOYED THAT. AGAIN?", "I'LL PUT THE PIECES BACK."],
     lost: ["I CAN'T HEAR THE OTHER SIDE. TRYING AGAIN."]
   };
+  Object.assign(SAY, A.lines);
   const lastSaid = {};
   function say(kind, m = 'idle') { const all = SAY[kind].filter(x => x !== lastSaid[kind]); line = lastSaid[kind] = all[Math.floor(Math.random() * all.length)]; mood = m; drawBar(); }
 
@@ -9654,23 +9657,25 @@ const Friend = (() => {
   async function takeState(m) {
     const first = !on; st = m;
     if (first) { if (joining) return; joining = true; await enter(); joining = false; if (!on) return; }
-    const him = 1 - st.you, prev = was; was = { joined: st.joined, here: st.on[him], n: st.moves.length, round: st.round, draw: st.draw, again: st.again[him] };
+    const him = 1 - st.you, prev = was; was = { joined: st.joined, here: st.on[him], n: st.moves.length, ready: st.ready ? st.ready.join() : '', round: st.round, draw: st.draw, again: st.again[him] };
     if (m.bad) sentKey = '';
     if (prev && prev.here && !st.on[him]) { leftAt = Date.now(); setTimeout(drawBar, 2600); }   // (a refresh isn't leaving)
     remember(code, { over: !!st.over, turn: myTurn(), joined: st.joined, again: !!st.over && st.again[him] });
     if (prev && !prev.joined && st.joined) { say('joined', 'happy'); ping('👋', 'YOUR FRIEND IS HERE'); if ($('fr-card')?.dataset.kind === 'invite') shut(); }
     else if (!prev) say(st.joined ? (st.on[him] ? 'joined' : 'away') : 'wait', st.joined ? 'happy' : 'idle');
     else if (prev.round !== st.round) { shut(); say('joined', 'happy'); }
-    else if (prev.n !== st.moves.length && !st.over) say(myTurn() ? 'mine' : 'theirs', myTurn() ? 'happy' : 'focused');
+    else if ((prev.n !== st.moves.length || prev.ready !== was.ready) && !st.over) say(myTurn() ? 'mine' : 'theirs', myTurn() ? 'happy' : 'focused');
     else if (prev.here !== st.on[him]) say(st.on[him] ? 'back' : 'away', st.on[him] ? 'happy' : 'idle');
-    if (prev && prev.n < st.moves.length && myTurn() && document.visibilityState === 'hidden') document.title = '● Your turn – ' + title0;
+    if (prev && (prev.n < st.moves.length || prev.ready !== was.ready) && myTurn() && document.visibilityState === 'hidden') document.title = '● Your turn – ' + title0;
     if (st.draw === him && (!prev || prev.draw !== him)) showDraw(); else if (prev && prev.draw === him && st.draw == null && $('fr-card')?.dataset.kind === 'draw') shut();
     if (prev && prev.draw === st.you && st.draw == null && !st.over) ping('🤝', 'NO DRAW. PLAY ON');
     if (st.over && endShown && prev && !!prev.again !== !!st.again[him]) showEnd(true);
     drawBar(); pump();
   }
 
-  const myTurn = () => !!st && !st.over && (st.first + st.moves.length) % 2 === st.you;
+  // in Sea Battle both hide their ships first (st.ready), and then it's turn by turn like the rest
+  const hiding = () => !!st && !!st.ready && !st.over && !(st.ready[0] && st.ready[1]);
+  const myTurn = () => !!st && !st.over && (hiding() ? !st.ready[st.you] : (st.first + st.moves.length) % 2 === st.you);
   // it's their move and they aren't looking: nothing will reach them unless you tell them (this takes the reactions' place, as nobody would see one)
   const tellThem = () => live() && st.joined && !st.over && !myTurn() && !st.on[1 - st.you] && Date.now() - leftAt >= 2500;
   const turnKey = () => `${code}:${st.round}:${st.moves.length}`;
@@ -9706,6 +9711,7 @@ const Friend = (() => {
       } while (pumpAgain && on);
     } finally { pumping = false; }
     if (!on || !st) return;
+    if (A.sync) { await idle(); if (!on || !st) return; A.sync(); }
     if (st.over) { await idle(); if (A.linger && endShown !== `${code}:${st.round}` && st.over.reason !== 'resigned') await nap(A.linger); if (!on || !st || !st.over) return; A.finish(st.over.winner == null ? null : sideOf(st.over.winner), st.over.reason); score(); showEnd(); }
     else score();
     drawBar();
@@ -9757,7 +9763,7 @@ const Friend = (() => {
   function ping(_icon, words) { showAnnouncement(words, '', A.tone, 1900); }
 
   // ---- dialogs ----
-  function botHtml(m = 'idle') { const f = $('cpu-face-left').cloneNode(true); f.removeAttribute('id'); f.classList.remove('hidden', 'flipped', 'tracking'); f.dataset.emotion = m; const a = document.querySelector('.panel-left .cpu-avatar').cloneNode(false); a.className = 'cpu-avatar'; a.style.cssText = 'display:contents'; a.append(f); return `<div class="fr-bot" aria-hidden="true">${a.outerHTML}</div>`; }
+  function botHtml(m = 'idle') { const f = $(A.face || 'cpu-face-left').cloneNode(true); f.removeAttribute('id'); f.classList.remove('hidden', 'flipped', 'tracking'); f.dataset.emotion = m; const a = document.querySelector(A.avatar || '.panel-left .cpu-avatar').cloneNode(false); a.removeAttribute('id'); a.className = 'cpu-avatar'; a.style.cssText = 'display:contents'; a.append(f); return `<div class="fr-bot" aria-hidden="true">${a.outerHTML}</div>`; }
   function dialog(html, kind = '') {
     $('fr-emotes')?.remove(); const again = $('fr-veil'); if (!again) focusBack = document.activeElement; again?.remove();
     const v = document.createElement('div'); v.id = 'fr-veil'; v.innerHTML = `<div id="fr-card" role="dialog" aria-modal="true" data-kind="${kind}">${html}</div>`; document.body.append(v); if (again) v.style.animation = 'none';
@@ -9766,7 +9772,7 @@ const Friend = (() => {
     v.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') shut(); if (e.key === 'Tab') { const f = [...v.querySelectorAll('button:not([disabled]),input,a')]; if (!f.length) return; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } } });
     return v;
   }
-  function shut() { const v = $('fr-veil'); if (!v) return; const door = $('fr-card').dataset.kind === 'door'; v.remove(); if (door && !on) { code = ''; history.replaceState(null, '', location.pathname + location.search); } try { focusBack?.focus({ preventScroll: true }); } catch {} focusBack = null; }
+  function shut() { const v = $('fr-veil'); if (!v) return; if (!on && A.closed) setTimeout(() => { if (!on && !$('fr-veil')) A.closed(); }, 0); const door = $('fr-card').dataset.kind === 'door'; v.remove(); if (door && !on) { code = ''; history.replaceState(null, '', location.pathname + location.search); } try { focusBack?.focus({ preventScroll: true }); } catch {} focusBack = null; }
   const tap = (sel, f) => { const b = $('fr-card')?.querySelector(sel); if (b) b.addEventListener('click', (e) => { e.stopPropagation(); sfxClick(); f(b); }); };
   const fail = (t) => { const e = $('fr-card')?.querySelector('.fr-err'); if (e) e.textContent = t; };
   function doorError(t) { if (!$('fr-card') || $('fr-card').dataset.kind === 'wait') { const c = code; code = ''; if (!on && /^#g=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); showStart(t); if (c && $('fr-code-in')) $('fr-code-in').value = c; } else { fail(t); $('fr-card').querySelectorAll('[disabled]').forEach(b => { b.disabled = false; }); } }
@@ -9786,6 +9792,7 @@ const Friend = (() => {
     }
   }
   function showStart(err = '') {
+    if (A.offline) return dialog(`${botHtml('happy')}<h2>Play a Friend</h2><p>Online games work on ${A.site}, not in this copy of the page.</p><button class="fr-btn" data-x>Close</button>`, 'start');
     const g = games(), mine = Object.keys(g).filter(c => g[c].token && c !== code).sort((a, b) => isUp(g[b]) - isUp(g[a]) || g[b].at - g[a].at).slice(0, 4);
     dialog(`${botHtml('happy')}<h2>Play a Friend</h2><p>One link for the whole game. Play live, or take your turns whenever you like.</p><p class="fr-err" role="alert"></p>
       <button class="fr-btn main" data-new>Start a new game</button>
@@ -9802,20 +9809,20 @@ const Friend = (() => {
   }
   function showDoor(c) {
     try { const k = KEY + ':open'; if (sessionStorage.getItem(k) !== c) { sessionStorage.setItem(k, c); log('friend_open'); } } catch { log('friend_open'); }
-    code = c; dialog(`${botHtml('happy')}<h2>Your friend wants to play ${A.name}</h2><p>You'll be ${A.sideName(A.sides[1])}. They go first.</p><p class="fr-err" role="alert"></p><button class="fr-btn main" data-in>Join the game</button><button class="fr-btn" data-x>Not now</button>`, 'door');
+    code = c; dialog(`${botHtml('happy')}<h2>Your friend wants to play ${A.name}</h2><p>${A.door || `You'll be ${A.sideName(A.sides[1])}. They go first.`}</p><p class="fr-err" role="alert"></p><button class="fr-btn main" data-in>Join the game</button><button class="fr-btn" data-x>Not now</button>`, 'door');
     tap('[data-in]', (b) => { b.disabled = true; code = c; wantJoin = true; tries = 0; dial(); });
   }
   function showInvite() {
     dialog(`<h2>Invite your friend</h2><p>Send the link, or have them type this code under Play a Friend.</p><div class="fr-code">${code}</div>
       <button class="fr-btn main" data-s>Send the link</button><div class="fr-row"><button class="fr-btn" data-l>Copy link</button><button class="fr-btn" data-x>Go to the board</button></div>
-      <p class="fr-note">${myTurn() ? 'You go first. Make your move now, or wait for them.' : 'Your move is made. It will be waiting for them.'}</p>`, 'invite');
+      <p class="fr-note">${A.invite ? A.invite(myTurn()) : myTurn() ? 'You go first. Make your move now, or wait for them.' : 'Your move is made. It will be waiting for them.'}</p>`, 'invite');
     tap('[data-s]', () => share()); tap('[data-l]', () => copy(link(), invited));
   }
   function showMenu() {
     const playing = st.joined && !st.over;
     dialog(`<h2>${code}</h2>${st.joined ? '' : '<p>Your friend hasn\'t joined yet.</p>'}
       ${!st.joined ? '<button class="fr-btn main" data-i>Invite your friend</button>' : `<button class="fr-btn" data-n>${!st.over && !myTurn() ? "Tell them it's their turn" : 'Send the link again'}</button>`}
-      ${playing && A.game !== 'connect4' ? `<button class="fr-btn" data-d ${st.draw === st.you ? 'disabled' : ''}>${st.draw === st.you ? 'Draw offered' : 'Offer a draw'}</button>` : ''}
+      ${playing && A.game !== 'connect4' && !A.noDraw ? `<button class="fr-btn" data-d ${st.draw === st.you ? 'disabled' : ''}>${st.draw === st.you ? 'Draw offered' : 'Offer a draw'}</button>` : ''}
       ${playing ? '<button class="fr-btn warn" data-r>Resign</button>' : ''}
       <button class="fr-btn" data-o>Leave the board</button><button class="fr-btn" data-x>Back to game</button>
       <p class="fr-note">Leaving doesn't end the game. It waits under Play a Friend for 30 days.</p>`, 'menu');
@@ -9825,7 +9832,7 @@ const Friend = (() => {
     tap('[data-o]', () => { quit(); A.menu(); });
   }
   function showDraw() { dialog(`${botHtml('thinking')}<h2>Your friend offers a draw</h2><p>Nobody wins, nobody loses.</p><button class="fr-btn main" data-y>Accept</button><button class="fr-btn" data-n>Keep playing</button>`, 'draw'); tap('[data-y]', () => { send({ t: 'draw', round }); shut(); }); tap('[data-n]', () => { send({ t: 'nodraw' }); shut(); }); }
-  const WHY = { resigned: ['Your friend resigned.', 'You resigned.'], cleared: ['You captured every checker.', 'Every one of your checkers was captured.'], blocked: ['Your friend has no moves left.', 'You have no moves left.'], checkmate: ['Checkmate.', 'Checkmate.'], four: ['Four in a row.', 'Your friend got four in a row.'], agreed: 'You agreed to a draw.', stalemate: 'Stalemate: no legal move, and no check.', fifty: 'Fifty moves without a capture or a pawn move.', insufficient: 'Not enough pieces left to win.', repetition: 'The same position came up three times.', 'no progress': 'Forty moves each without progress.', full: 'The board is full.', 'too long': 'That was a very long game.' };
+  const WHY = { sunk: ['You sank the whole fleet.', 'Your whole fleet was sunk.'], resigned: ['Your friend resigned.', 'You resigned.'], cleared: ['You captured every checker.', 'Every one of your checkers was captured.'], blocked: ['Your friend has no moves left.', 'You have no moves left.'], checkmate: ['Checkmate.', 'Checkmate.'], four: ['Four in a row.', 'Your friend got four in a row.'], agreed: 'You agreed to a draw.', stalemate: 'Stalemate: no legal move, and no check.', fifty: 'Fifty moves without a capture or a pawn move.', insufficient: 'Not enough pieces left to win.', repetition: 'The same position came up three times.', 'no progress': 'Forty moves each without progress.', full: 'The board is full.', 'too long': 'That was a very long game.' };
   function showEnd(refresh) {
     if (!st || !st.over) return; const key = `${code}:${st.round}`; if (endShown === key && !refresh) return; if (refresh && $('fr-card')?.dataset.kind !== 'end') { if (st.again[1 - st.you]) ping('', 'YOUR FRIEND WANTS A REMATCH'); return drawBar(); }
     if (endShown !== key) say('over', 'happy'); endShown = key;
@@ -9847,7 +9854,7 @@ const Friend = (() => {
     const here = st.on[1 - st.you], mine = myTurn() && A.moves().length === st.moves.length;
     const tell = tellThem(), told = nudged === turnKey(); b.classList.toggle('mine', mine); b.classList.toggle('tell', tell);
     b.querySelector('#fr-status i').className = here ? 'on' : ''; b.querySelector('#fr-status i').title = here ? 'Your friend is here' : 'Your friend is away';
-    b.querySelector('#fr-status b').textContent = !live() ? 'Reconnecting…' : st.over ? (st.over.winner == null ? 'Draw' : st.over.winner === st.you ? 'You won' : 'Friend won') : mine ? 'Your turn' : !st.joined ? 'Waiting for your friend' : `Friend's turn${here || tell ? '' : ' (away)'}`;
+    b.querySelector('#fr-status b').textContent = !live() ? 'Reconnecting…' : st.over ? (st.over.winner == null ? 'Draw' : st.over.winner === st.you ? 'You won' : 'Friend won') : hiding() && mine ? 'Hide your ships' : mine ? 'Your turn' : !st.joined ? 'Waiting for your friend' : `${hiding() ? 'Friend is hiding ships' : "Friend's turn"}${here || tell ? '' : ' (away)'}`;
     b.querySelector('#fr-line').textContent = tell ? (told ? (nudgedBy === 'copy' ? 'COPIED. PASTE IT TO YOUR FRIEND.' : 'MESSAGE SENT. NOW WE WAIT.') : "THEY'RE AWAY. LET THEM KNOW?") : line;
     const f = b.querySelector('.cpu-face'); if (f.dataset.emotion !== mood) f.dataset.emotion = mood;
     const act = b.querySelector('[data-act]'), word = !st.joined ? 'Invite' : st.over ? 'Rematch' : tell ? (told ? 'Tell again' : `Tell them<span> it's their turn</span>`) : '';
@@ -9862,7 +9869,7 @@ const Friend = (() => {
     p.onclick = (e) => { const b = e.target.closest('[data-e]'); if (!b) return; p.remove(); if (send({ t: 'emote', e: Number(b.dataset.e) })) popEmote(EMOTES[b.dataset.e]); };
     setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (!p.contains(e.target) && !btn.contains(e.target)) p.remove(); if (!p.isConnected || !p.contains(e.target)) document.removeEventListener('pointerdown', off); }), 0);
   }
-  function popEmote(e, theirs) { const r = $('board').getBoundingClientRect(), d = document.createElement('div'); d.className = 'fr-pop'; d.textContent = e; d.style.left = r.left + r.width / 2 + 'px'; d.style.top = r.top + r.height * (theirs ? 0.3 : 0.7) + 'px'; document.body.append(d); if (theirs) sfxClick(); setTimeout(() => d.remove(), 2200); }
+  function popEmote(e, theirs) { const r = $(A.stage || 'board').getBoundingClientRect(), d = document.createElement('div'); d.className = 'fr-pop'; d.textContent = e; d.style.left = r.left + r.width / 2 + 'px'; d.style.top = r.top + r.height * (theirs ? 0.3 : 0.7) + 'px'; document.body.append(d); if (theirs) sfxClick(); setTimeout(() => d.remove(), 2200); }
   function poke() { if (!on) return; const b = $('fr-bar'); say('poke', 'thinking'); if (b) { b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge'); } }
 
   // ---- fitting into the page ----
@@ -9875,12 +9882,12 @@ const Friend = (() => {
   wrap('doReset', (o, a) => on ? showMenu() : o(...a));
   wrap('restoreSession', (o, a) => { if (sessionByMode[a[0]]) { if (on) quit(); parked = false; } return o(...a); });
   for (const n of ['applyMode', 'returnToModeSelect', 'startRound']) wrap(n, (o, a) => { if (on) quit(); parked = false; return o(...a); });
-  A.wire({ isOn: () => on, st: () => st, mySide, myTurn, score });
+  A.wire({ isOn: () => on, st: () => st, mySide, myTurn, hiding, score, send, live, poke, round: () => round, quit: () => quit() });
 
   function relabel(id, html, f) { const b = $(id); if (!b) return; const c = b.cloneNode(false); c.innerHTML = html; b.replaceWith(c); c.addEventListener('click', () => { sfxClick(); f(); }); }
   relabel('mode-link', `${A.caps ? 'PLAY A FRIEND' : 'Play a Friend'}<span class="mode-sub">Online, on two devices</span>`, () => showStart());
   relabel('challenge-link-btn', A.caps ? 'PLAY A FRIEND<span class="mode-sub">Online, on two devices</span>' : 'PLAY A FRIEND', () => showStart());
-  $('board').addEventListener('click', () => { if (on && st && !st.over && !myTurn() && !A.busy()) poke(); });
+  $(A.board || 'board').addEventListener('click', () => { if (on && st && !st.over && !myTurn() && !A.busy()) poke(); });
 
   function fromHash() {
     const m = /^#g=([a-z]{3,8})(?:-|%2d)(\d{3})(?!\d)/i.exec(location.hash); if (!m) return false;   // (a full stop or tracking text stuck on the end is fine)
