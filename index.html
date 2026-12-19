@@ -2614,25 +2614,26 @@
   @media (prefers-reduced-motion: reduce) { .toast:has(.badge) { animation: toast-out 0.4s ease 4.6s forwards; } }
 
   /* the daily puzzle board */
-  .pz-board { background: var(--board-dark); width: min(100%, 420px, 58vh); aspect-ratio: 1; margin: 4px auto 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); box-sizing: border-box;
+  .pz-board { background: var(--board-dark); width: min(100%, 420px, 58vh); aspect-ratio: 1; margin: 4px auto 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); box-sizing: border-box;
     border-radius: 10px; overflow: hidden; border: 3px solid var(--board-frame-border, #0a2a5a); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25); user-select: none; touch-action: manipulation; }
   .pz-sq { position: relative; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .pz-sq.l { background: var(--board-light); } .pz-sq.d { background: var(--board-dark); }
   .pz-sq img { width: 88%; height: 88%; pointer-events: none; }
   .pz-sq img.bp { filter: var(--board-piece-black-filter); }
   .pz-sq.sel { box-shadow: inset 0 0 0 4px #f5c84c; }
-  .pz-sq.hint { box-shadow: inset 0 0 0 4px #7fe0c8; }
+  .pz-sq.hint { box-shadow: inset 0 0 0 5px #17a583; }
   .pz-sq.last::before { content: ''; position: absolute; inset: 0; background: rgba(255, 214, 80, 0.32); }
   .pz-sq.dot::after { content: ''; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: rgba(20, 30, 40, 0.32); }
-  .pz-sq.cap::after { content: ''; position: absolute; inset: 6%; border-radius: 50%; border: 4px solid rgba(20, 30, 40, 0.3); }
-  .pz-sq .co { position: absolute; left: 3px; top: 1px; font-size: 10px; font-weight: 800; opacity: 0.85; pointer-events: none; }
-  .pz-sq .co.f { left: auto; top: auto; right: 3px; bottom: 1px; }
-  .pz-sq.l .co { color: var(--board-dark); } .pz-sq.d .co { color: var(--board-light); }
+  .pz-sq.cap::after { content: ''; position: absolute; inset: 6%; border-radius: 50%; border: 5px solid rgba(38, 150, 112, 0.95); }
   .pz-status { text-align: center; font-weight: 800; font-size: 15px; min-height: 22px; margin-top: 10px; }
   .pz-status.good { color: var(--sh-accent); } .pz-status.bad { color: #ff8a80; }
   html[data-mode="light"] .pz-status.bad { color: #c0392b; }
   .pz-meta { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 12px; font-weight: 700; color: var(--sh-soft); margin-top: 6px; }
-  .pz-shake { animation: pz-shake 0.35s; }
+  .pz-goal { text-align: center; font-size: 19px; line-height: 1.25; font-weight: 800; margin: 0 0 10px; } @media (max-width: 400px) { .pz-goal { font-size: 17px; text-wrap: balance; } }
+  .pz-sq.left::before { content: ''; position: absolute; inset: 0; background: rgba(255, 120, 90, 0.5); animation: pz-fade-in 0.3s ease-out; }
+  .pz-acts .sheet-btn:disabled { opacity: 0.45; }
+  @media (max-width: 340px) { .pz-goal { font-size: 15px; } .pz-status { font-size: 13px; } .pz-acts .sheet-btn { padding-left: 4px; padding-right: 4px; font-size: 13px; } }
+  @media (max-height: 600px) { #puzzle-sheet .sheet-sub { display: none; } .pz-goal { margin-bottom: 6px; } .pz-board { width: min(100%, 420px, 46vh); } .pz-status { margin-top: 6px; } .pz-meta { margin-top: 2px; } }
   /* motion: pieces slide, highlights ease in, cards rise (2026-12-15) */
   .pz-sq img { position: relative; z-index: 1; will-change: transform; }
   .pz-sq img.pz-cap-ghost { position: absolute; z-index: 0; width: 88%; height: 88%; }
@@ -2641,11 +2642,10 @@
   .pz-sq.dot::after, .pz-sq.cap::after { animation: pz-dot-in 0.2s cubic-bezier(.2, .9, .3, 1.2) both; }
   .pz-board.fresh .pz-sq.last::before { animation: pz-fade-in 0.32s ease-out both; }
   .pz-sq.wrong::before { content: ''; position: absolute; inset: 0; background: rgba(255, 90, 80, 0.38); animation: pz-fade-in 0.2s ease-out both; }
-  .pz-sq.mated::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgba(255, 70, 60, 0.75), rgba(255, 70, 60, 0) 72%); animation: pz-fade-in 0.6s ease-out 0.25s both; }
   .pz-board.solved { animation: pz-solved-glow 1.2s ease-out 0.25s both; }
   .pz-status.say { animation: pz-say 0.28s ease-out; }
   @keyframes pz-ring-in { from { box-shadow: inset 0 0 0 0 transparent; } }
-  @keyframes pz-hint-breathe { 0%, 100% { box-shadow: inset 0 0 0 4px #7fe0c8; } 50% { box-shadow: inset 0 0 0 4px rgba(127, 224, 200, 0.35); } }
+  @keyframes pz-hint-breathe { 0%, 100% { box-shadow: inset 0 0 0 5px #17a583; } 50% { box-shadow: inset 0 0 0 5px rgba(23, 165, 131, 0.5); } }
   @keyframes pz-dot-in { from { opacity: 0; transform: scale(0.4); } }
   @keyframes pz-fade-in { from { opacity: 0; } }
   @keyframes pz-say { from { opacity: 0; transform: translateY(4px); } }
@@ -2668,7 +2668,6 @@
   @media (prefers-reduced-motion: reduce) {
     .pz-sq, .pz-sq::before, .pz-sq::after, .pz-board, .pz-status, .sheet, .sheet-card, .sheet-body *, .overlay, .overlay > *, .result-extras > * { animation: none !important; }
   }
-  @keyframes pz-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
   /* stats board, polished (2026-12-15) */
   #stats-sheet .sheet-card { width: min(100%, 580px); }
   .rating-hero {
@@ -9099,13 +9098,13 @@ function openStats() {
   pb.appendChild(ul);
 
   // daily puzzle
-  const pzs = sec('Daily puzzle');
+  const pzs = sec('Last One Standing, the daily puzzle');
   const pcard = el('div', 'pz-card');
   const solvedToday = puzzleSolvedToday();
   const ptxt = el('div', 'pz-card-t');
   const ps = puzzleStreakNow();
   ptxt.append(el('b', null, solvedToday ? `Puzzle #${puzzleNumber()} solved ✅` : `Puzzle #${puzzleNumber()}`),
-    el('span', null, S.puzzle.solved ? `${S.puzzle.solved} solved${ps ? ` · ${ps}-day streak 🔥` : ''} · best streak ${S.puzzle.best}` : 'Mate in 2'));
+    el('span', null, S.puzzle.solved ? `${S.puzzle.solved} solved${ps ? ` · ${ps}-day streak 🔥` : ''} · best streak ${S.puzzle.best}` : 'Every move captures'));
   const pbtn = el('button', 'sheet-btn' + (solvedToday ? '' : ' primary'), solvedToday ? 'Play again' : 'Play');
   pbtn.addEventListener('click', () => openPuzzle());
   pcard.append(el('span', 'pz-card-ic', '🧩'), ptxt, pbtn);
@@ -9201,13 +9200,35 @@ async function shareWin() {
   } catch (e) { /* the share sheet was closed */ }
 }
 
-const PUZZLES = ["2Q2B2/1p6/1R2p1k1/2Np2p1/8/2P4N/P4PP1/4KB1R w K -|c8e6","1r1k4/7R/8/R7/7p/7N/1PPBK2P/1N6 w - -|a5g5","2k5/5p2/2nQ4/P3p1R1/P3B3/5N1P/1P1NPP2/R2K4 w - -|e4c6","rnbqkbnr/1pppp1p1/p4p1p/8/1P6/2N1P3/P1PP1PPP/R1BQKBNR w KQkq -|d1h5","8/Qpk5/4p3/4N3/R4P2/7N/1PP2PPP/2B1K2R w K -|a7c5","5b2/1Bp5/R2p1k2/3Qp3/2N2p2/1P6/2P1KP1N/6R1 w - -|d5e5","4k2r/1rppnppp/8/4K3/8/7P/5b2/8 b k -|b7b4","r2k4/p5B1/8/1Bp2b2/3p1Q2/8/PPP2PPP/RN2K1NR w KQ -|f4d6","r3k1nr/ppb1q1p1/2n5/3p1b2/1P1P2p1/4P3/P2K4/q4QN1 b kq -|e7b4","2b1kbnr/1p1pqppp/2p5/7n/2PP3P/1P3P2/PK2N1P1/RN5r b k h3|e7e2","N6Q/4k1r1/4B1p1/2N2p2/R7/1P2P3/2PP1PP1/2B1K2R w K -|h8g7","r5r1/pppb1k2/2np1n1p/8/1PP1Pq2/PR1P4/2K5/1Q6 b - -|g8g2","r4bnr/pp2pkp1/5n2/2p4p/8/1PPb4/P6q/K7 b - -|h2c2","2Q5/r2p4/p2Np2p/kp6/2R5/3PP1P1/PP5P/4KBNR w K -|c8d8","rn1q3Q/3pkp2/p7/2p1B3/B5p1/N3P3/P1P2PbP/3RK1NR w K -|e5d6","r1b1k2r/1ppqppQ1/2n2n1p/p2p4/8/2PPP1P1/PP3P1P/RNB1KBNR w KQkq -|g7h8","6k1/B2Q4/5p2/p2Np2p/3P3P/8/PPP2PP1/R2K1BNR w - -|d5f6","r5n1/1p2k3/2p3p1/3p1p2/1b1PnP2/p5r1/4b2K/8 b - -|g8f6","1n2k2r/r1p1pp1p/2qp4/8/PPN1n2P/4Pb2/3P1P2/b3K3 b k -|c6c4","rnq4r/p1p2kpp/1p1p4/2b4n/4PP2/2NP1K2/PPP4P/R2Q1R2 b - -|c8h3","r3k3/p3ppBr/2np2p1/1Qp4p/2P1P2N/7B/PP2PP1P/RN2K2R w KQq -|b5c6","r1b1kb2/1p2pp1r/5p2/p2Q3p/8/8/PP3PPP/RNB1KBNR w KQq -|f1b5","2b2r2/6k1/2p1p1p1/1p1p4/3bp1p1/1K4n1/8/r7 b - -|f8f2","1rb3Q1/1p1p4/2k5/R7/8/1P2P2P/1B1P1PP1/1N2KBNR w K -|g8c4","1r5k/pp3ppp/4b3/5p2/P3P3/7B/n2r4/1K6 b - -|b8c8","1r2r1k1/pp3pbp/2p4n/2P2p1P/q7/1n1P4/2K4R/5BN1 b - -|a4a2","4k1nr/3pppbp/R5p1/8/4P2P/6P1/1PrP1P2/1NB1KBNR w Kk -|a6a8","r1b1k2r/pppn1ppp/8/8/2qPPpn1/b1P5/P1K5/3R4 b kq -|c4a2","6Q1/3k4/5R2/8/3PP1P1/5N2/P4P1P/2B1K3 w - -|g8g7","8/7B/Q2pp3/1p1k1pB1/2p4p/8/PPP1NKPP/RN5R w - -|a6b5","8/6pk/p2Q4/P1p3p1/4p3/3R3N/3NPPP1/R3KB2 w - -|h3g5","6k1/8/8/5Q2/8/3NBP2/PPP1K1PP/RN5R w - -|f5g6","5N2/1P6/B7/2k3N1/4BP2/p5P1/P1PK3P/R1B4R w - -|b7b8q","r3kb1r/2p1pp1p/3p1np1/p7/2p5/P4q2/8/R1K5 b kq -|f8h6","r1b1k3/ppp2pp1/7r/2bpq2p/5B1P/8/P3nP1K/1R5R b q -|e5f4","3Qb2k/8/7r/4P3/2B4p/2P5/PP1N1PPP/R3K1NR w KQ -|d8e8","6R1/p1B1kr2/5p2/7p/3pP1p1/7P/P1PQPP1P/3K1BNR w - -|d2b4","2r5/1ppk1N2/5R2/7p/P1p5/B1N1P2P/5PP1/5K1R w - -|f7e5","1q6/r2bP1kp/8/2Q5/p1B4K/N1P1P3/PP1R2P1/6NR w - -|c5g5","2N1k3/2pn3p/1pB5/p7/8/8/PPPQP2P/RNB2RrK w - -|h1g1","1r2k1n1/ppp2pp1/8/7r/P2P2b1/8/3K4/nq6 b - -|h5h3","r1b1k1nr/1ppp1p1p/p1n3p1/P1K5/1B6/P4q2/2P5/1NQ5 b kq -|d7d6","1n2kb1r/1pp1pppp/8/2q5/5Pn1/1rPPB1P1/6BP/3b2KR b k -|c5e3","rn3b1r/pp3pp1/2k2n2/7p/2p4q/5N1b/2P1P3/6K1 b - -|h4g3","r1b2k1r/ppp2ppp/2npp3/7q/3P1P1b/1PP2N1P/Pn6/RN3K1R b - -|h5f3","rn6/1p3p1p/p1p3kB/3pQ3/1P2n3/5N2/P1P1PPPP/RN2KB1R w KQ -|e5g7","3k1bnr/2p1pppp/2n5/Bp6/2rqP3/5P1P/1P2K1b1/4R1N1 b - -|c4c2","r1bq1b2/nppkpQ2/8/3p4/p2P3P/8/PPP1BPP1/RNB1K1NR w KQ -|f7d5","1rbqkbnr/ppppp1p1/2n4p/5p2/2P5/7Q/PP1PPPPP/RNB1KBNR w KQk -|h3h5","rnb2b2/1p1k3p/2pppB2/7Q/p1B1P3/1P6/2PPNPPP/RN1K3R w - -|h5f7","r3k2r/ppp1np2/3p2pp/2P4q/1K1n2b1/P7/8/8 b kq -|h5c5","r1bk4/pp6/8/4Q3/P7/3B4/1PPB1PPP/RN2K1NR w KQ -|d2g5","2r1k2r/p2p1p2/n1p1pPp1/Bp2Q2p/8/3P4/PPPNNKPP/R6R w k -|e5d6","r1bqkbnr/pppp1ppp/n7/4p3/8/2P2P1P/PP1PP1P1/RNBQKBNR b KQkq -|d8h4","B7/3kp3/2n3QN/p1P5/7P/7N/P1P1PP2/R3K2R w KQ -|g6c6","r1b2k1r/1ppp1p2/n6p/p3Q1pP/2P3P1/3R3R/PP2PB2/2K2BN1 w - -|e5h8","r6r/1ppnk2p/3p4/p1PPn3/P3b3/KP6/7q/8 b - -|d7c5","7r/2kn2p1/3p2p1/p2b3p/p6b/n3K3/8/3r4 b - -|h8e8","rn5r/pp3k2/2p4p/8/8/3q4/P6P/b1B1K2n b - -|h8e8","r3k1nr/1bppb1pp/8/p7/2pn2q1/3P2P1/P3P3/2BQKB2 b kq -|g4g3","rn2k2r/ppp1bppp/8/8/bPp2P2/3q1pP1/P4K1P/RN5R b kq -|d3e2","rn2kbn1/pp2ppp1/2p5/7r/1PP3b1/5BP1/P2P1P1P/1qBK3R b q -|g4f3","rnbr4/ppp1k1pp/4p3/8/2pq2PP/6n1/PP2P1B1/R1B1K3 b - -|d4g1","1k6/8/B7/P3R3/2PN4/8/2P2PPP/4K1NR w K -|d4b5","rnbqkb1r/p3p2p/1pp4n/3pNpp1/1P1P4/7Q/P1P1PPPP/RNB1KB1R w KQkq -|h3h5","3k1bnr/p4bpp/3p4/8/Pn6/1P2q3/1K6/8 b - -|e3b3","8/R7/1PP1P2k/5P2/4N1P1/8/5NK1/8 w - -|g4g5","2n1Q3/2k3br/2Bpp2p/p4pp1/P2PP3/6B1/1PP2PPP/1R1K1NNR w - -|e8d7","7r/1k2n1p1/1p2b3/2p4p/1n3p1b/3r4/8/K7 b - -|h4f6","rnb1k1n1/ppp2p2/8/7r/PPp5/R3Pq2/3P1P1b/2B1KR2 b q -|c8g4","3r2r1/p5pp/1p2p2n/4BkbQ/P7/1P5N/2PP2PP/RN2K2R w - -|h5g5","1r3bnr/1k2p2p/2p5/ppB2PP1/7P/2N5/P1P2K1P/R2Q1BNR w - a6|d1d7","8/5k2/1R6/8/P3Q1P1/N7/2PBPP1P/3K1BNR w - -|e4h7","r4bnB/1p2p2p/p5kp/3p1bn1/6Q1/3BP3/P1P2PPP/RN2K1R1 w Q -|d3f5","rn1k1bnr/1p3pp1/4p3/p4bNp/8/2q1PPP1/6BP/5KR1 b - -|f5d3","6k1/8/5Q2/8/P7/R7/1PP2PPP/1N2K1NR w K -|a3g3","6nr/rp3p1p/3k4/2p5/P7/1n1P1P1b/7N/1qBK4 b - -|b1c1","rnb1k1nr/pppp1ppp/4pq2/8/1b3P2/2P4P/P2PP1P1/RNBQKBNR b KQkq -|f6h4","6k1/8/1NB5/5R2/2P5/6P1/1P1K1PNP/R7 w - -|a1a7","rnb1k2r/pppp1ppp/8/3p2n1/8/bP1q4/P4KPP/R6R b kq -|g5e4","rnbqkbnr/p1ppp1p1/5p1p/1Q6/3P4/8/PPP1PPPP/RNB1KBNR w KQkq -|b5h5","r1bk2n1/pp1p1pp1/n1p4r/7p/5q2/b7/8/4K3 b - -|h6e6"];
-// ---- Daily puzzle: one mate-in-2 a day, the same for everyone ----
-const PUZZLE_EPOCH = '2026-12-15';   // puzzle #1
+// Last One Standing: 25 squares each, all your pieces. Made and fully searched by chess-source/makelastone.js: every one can be finished, easy on a Monday, hard by Sunday.
+const PUZZLES = ["P.........BQ.R..N........",".RB..Q..........P..P..N..",".P...R.......B..Q...P...P","NB............PR.....R.PB","..RNBPR.........P.B......","NR......BPP........Q..B.R","...B....P..P....B.....N..","..BQ.........PN........P.","..QP.....N.N....B....B...",".....R.....NP...NP..B....",".P...R.......BP......B.PR","P.............P.B.R.R.P.N","BB..R....PRP...NP........","...P.........RR..BN......","...NB......Q.N.......P...","P....R..P.R..N.........P.",".P..N........NB...R....P.",".Q.PN.P...R.....B....B...","....NP..B.BR.........P..Q","...PB......P.......BRNRP.","........PN..B.......R...N",".......PQ..N..R......P...","Q.....R...R........P..P.B","....B...R..N..........PRN","N......QNPB.....R.......B",".Q.......PB.....P.....NPR","...P.B..R.....Q..N.BPN...","..P.....N.R.N..Q.........","....P.NQ...R..B..........",".R........N....P...P.P..R","..B..R...........N.QP..P.",".N........NBP.....BPR....","R.BN....B....Q.P........P",".P.N.B..R.....RP......Q.P","...B..N.......QN.......R.",".P.....R....R...P......N.","........PB.P....Q.....NP.","......B..N.Q.RP........P.",".....P.....B..P...B.PN..R",".R.....N.QP..B....P...B..","..R.NR.P..P.B......P....B","..P...N....R.....P......Q","..RB....QN.....R.........","....P......R.B..P..N.B...","...P.....R..R.P.N.Q......","...PR....B..P..Q...BN....","....B..P.RRN.........Q.N.",".N..P.B...PQ...R......RN.","..N.P........R....R..Q...",".N....Q....R...B.......P.",".....QP.N......B..R....P.",".QR......P.....NR..P.....",".B..Q.....P.R...R......PP","N..PR.B..B...R..P........","B..R..Q....P..N....P.BN..","..P....N....R....NP......","..P..P....R.........B.Q..","P.NP.Q....R.............R",".....B.....Q....PP.....NB","..P..B.P....R.....PN..Q..","..RP..B.......P......NRB.",".PPN.R....B.......Q..R..P",".........R.....B..PQ.N...",".....RN..B..P....N.......","B...P......N...RR.......N","P...P....R....N......B.Q.","R.Q..R...B.........P.N.N.","..P.N...NRR..P....B......",".R.P....P.P....R...N...BB","..P.N.....B...........RQ.",".......BN..Q..R......P...","....B..R.RP.....P......N.","..B..N.Q..PP......P......","B..Q..R........P......BPR","..N.P.....R.N....R.BP....","N...B.....P.Q.P....B.PR..","...QPN.....P........R....","N......Q....PP...B.......",".......PB..N.Q.....P....B","......N....B..R....Q..PB.","PNQ......PR........N..P..",".P......B....Q.P...P.BN..","..RQ.P........P....NRN..B",".......P..N..B.P..R......",".R.RQ.......P.P..........",".....R....N.QP.....R..P..",".....R...P.PB.........B.R","..BB.RR...........NP.Q...","...R...N..B....QB..R.P...",".PN...N..P..B.....B.P...R","..P..........N...PRB.....",".....P......NB.NP........","....QB...PR.P........R...",".....R..BPN....P.Q.......","B........P...B.NPR.R.....",".P.B....N..RP.P.........N",".N...NB...RB.........RP.P",".P......R...N.R....B.....","....P....N..Q.......R.P..",".......R.N.B.Q......PP...","....N.RPQ........B......B","P....Q...PB......RB....N.","....PP....QR...N..B.....P",".P..R....B.R...Q....P.PN.","..N......Q..PN.......B...","...P........B..Q..RB.....","....R.P......B.N.B.....P.","R.....R......BP...BQ.....","...N.R....R.BPB......P...","NP.B....P......R...P...R.","..N..R........P...B.RP.NP",".Q....B...PR........B....","....P.....R.R.........P.B","NN........P.PQ.....R.....","....BQ...P.B...R.......N.","P....N..N.....R.B.BR.....","B...R...N....R.......BP.Q","NP.....BB.N.......P..P..R","Q......P....R...P....N...",".........PR....Q.P....R..","...P.R....Q..B..PN.......","R............B..N..P..Q.R","PN....R...Q......B.BP....","P..R..N.......P.....RB..Q","....R.NP.R........B.P..PB","P.N.......B..R.......Q...","R...B.....P..R........N..","........R.R.Q......PP...N","..P.R.......BN.....B.R...","..B....QRN.N....P.......P","..P....NRB.........QN..P.","RNB.......N..B...P.PP....",".....N...P......QP....R..",".....N.....B.R.P.....R...","....QN.N......P....BP....","....B...N.........PQ.B..P",".R.N..........BBPR......P","P.P.B..R.....R......P.Q..","..P...RB..N...P....RPB...","............PQRN....P....","...........N......QN.P.R.","P..........PN..B.N...R...",".....N.Q...B..PR........P",".P.......P...RPQ....B...R","....P.R..P.....PB...B..R.","P...P...B..R...R.N.B.P...","P......P...N.....PQ......",".R........B.....P...P.N..",".....NR...N.P........B..P","...RB.........R..N....PP.","P..........RN.RP.B...N...",".....PN.......PP...R.B.R.","B..B....PRP...P..N...R...","..........R.BRP......B...",".........B.PR.....B..N...","...N.Q...B....B.R......P.","B...N.........Q..P...B..R","BN.......P..R.NP..Q......","..R.........RN.B...P...PN","R.P.PP.Q...........NBB...",".......PN..B....Q....P...","...RB......QP.........P..","...R.R..N......P.P.B.....",".....B.........RR..PN.P..","P.R....PN....R.B....P....","QB..P....PN.B.....R......","..B.N..N.P.R....P.....QR.",".B.P..N.............RR...","......P....NP.....B...R..",".P.B..N..R..P.B..........",".....NP...R...B....R....P","..P..P....R...N.Q......BP","RNB..B..Q.......P.......R","B.....Q...R...PP.....PRB.",".P.Q.N.....B.......R.....",".......B.P.N.RN..........","........NB.Q.N.....PR....","........P....N.BP.R..R...","R.N.....BP.R.....B......N","......PN.......R.NB.P..P.","..PR......PN....BR.N....B",".....N..R.BB.....P.......","..P....B......N........NQ","....Q...R........B.PPB...","...N.R.......PN..P......Q","...BBP....PQR........R...","....Q.P...P......R..BR..P","..PR...B.R.N..B....P....N",".R.....N....P.Q....B.....","..PB...........P..RQ.....","..N..B........B.RP.....N.",".B...NP.R.....R.Q........","NN...R.R.......B..P....B.","...BPB..........RN...P..R","..PN.....R....PB...PN.R..","........Q.......RP.P.P...",".R..P......NQ...........P","N.......BP..R........B..Q",".....QP....B...P......BR.","...Q.B....P.R.....RP..N..",".Q.R......R.....PB.PN....",".P..R....N....NP..P.Q.R..","....BR.....R....N...P....",".......Q..N....R....B..P.","......BNP.P...Q........B.","....B..B......Q....P.N.R.","....PP....RB.QB.........N","R..QP.RB.........B.....N.","PB...BN.RR.......P.P.....","..B......PBR........N....","....B...R.Q.R..........P.",".P......R...BQ.PN........","..P..RR............N..QN.","...P...R....BR.......P.NB",".....BB....P.P.....Q..P.R","N...BB.R.N.......P.....PP",".B...N...........N...P..R","..B........P......Q...NB.","..P.....N....Q....P.P.R..",".N..R....B.R...Q........P","..BP.........R..R.BNQ....",".R..R..B..P.......Q...N.N","...PP...R.N..B....PQ...B.","..P....B..R..P........N..","....R....NP..N.....Q.....",".....P..R..R.....P..N.B..",".....R.....P...N.P.N.B...","....N....PB......QR..PB..","P..B...NPN....Q..P.......",".PR.Q.........PB.PR.N....","..............P..RN.N.P..","......N.........PQ.B...R.","........B.P.....RN.P..N..","..NRN...Q.......P......B.","....Q.N....P..B....NP.R..","B..R.......BN..P......N.P","..P........NB...N.R.P..PR",".N...........N..B...Q..P.","......Q..R....P....B.P...","...N.P.....N...B.B....Q..","P.....RB.......B.R.P.....","P......P..P....N.R.Q...R.","RN...R...P..........P..PN","..R.PB.N........R.PP..N..",".....NB..R....Q........N.",".....N.R....P..B..B......","P..........B..N.RN..B....","R.B.Q...R..P...N.........","RP..R..B.P....N.......P..","R....B......RPN......QN..","BP.......P.B....N.PR....Q",".....BN.....N.R.......Q..","Q......B......N..R....P..",".........PP.N...B.....Q.N",".......NN.....P..B.P..B..",".P..B.B..........P..R.QN.","..P.....RP......R.QB.P...","....PP.......B...RNN..RQ.","......P..N.......PQ...B..","...........Q...P.....RP.B",".....P...Q...PB.......R.R","P...Q.N......R.......BR..",".B...R...PPN...RP........",".Q.R.......B..P....P.PN..",".B....RN....B.P..R..N.P..",".R....R..B.......N.P.....",".....B....B....N.R...P...","N..P...B...BP........R...","..Q...........PR.....BBN.",".....P...NB..N....P.QR...","....NN........RP.Q....PB.",".N......RP...Q.P....RBB..","........BN.NR.......P....",".....R.Q....P......P...N.",".........PNP...R..B.N....",".....QP..P.....B....R.R..","P..R.RN.....B.B........P.","R......B.P..RN...B....Q..","...N..R.NB........PBP...R","........R.N.B..B..R......",".P......QB..PN...........","......P......PBQR.......R",".....P...RB......QBN.....","Q..R......NP..R....B....P","B.N.P...Q........BN..R...","..B.N.....P.R.R..P.....NB","......P.......N.Q....R..P","...N.P......QR.........P.","B...........N.P....N.R.Q.","QP........N.P....B..R....","..BP.N.R..P.......R.P....","R....P.....P..N...PQ.B...",".Q.......B.P.PNR......PR.","...NP.........B..NR......","..NR.B......N.........P..",".P.....R...BB.........P.R",".P............P.BN....N.Q","...PB.B....P..Q.R.....R..","..R.QP........P..N...N.B.","P...N.....RN....R.B..P.P.","N.R.............Q....R..N",".....B.........B..N...PR.","..P......N..R....B..B.N..","...RP.PB..Q...........R..",".P.P....R.B....P...BQ....","P...N....NRB......Q...P..",".B......RP.N..BQ..P.P....",".P......B.NR.........N...","....QN......N..P.B.......","...N....P....QN....PR....","PB.....R....B........R.N.",".P.Q.....B....N.R.P.....N","B.P.R.Q.......P....B.R...",".RP...N..N........B.PP.Q.","..P.NR..RN...............","....N.R....QP.......N....","..N....QR.......B..RN....","..N....P...RB...N......B.",".........PPN......BB..RQ.",".............NP..NRPB.P..","P....Q..NP.R.B..N.....R..","N......B.........P.P....Q",".NQ.PB...........P.......",".Q...........B.N....PB..P",".P....B...P.Q......RN....",".N.B......R..QP.P......P.","........N.R.R..PP....BP..",".PP......N..B..P...B.NR..",".P..Q.......B........NB..","......BN..Q.......P....N.",".R.....NP...R....Q......B","..P..B..R..P.....BR......","BQ....N..P....P...R....B.","......Q...BP.....P.BP.N..",".R...BNB......P....P..R.P",".B........R..N........N.P","..........N....RP...B..P.",".P.B....N...P..R.P.......",".R....QR....B......NP....","....RP..B.........P..N.RB",".P.....N..RB..........QRP","...NN....R.....BP...R..BP",".......N..P.....N.B..R...",".R...N..............BRB..","....B......P.N.N.....RP..",".P.........N......P.RN..B","....P.R.Q....BNP........N","...P.BN......NP....P...B.","....PN......PB....NR.PR..","......N...P....Q.......RP","............N....B..PRR..","..N........QB....P.P.P...","P....RN.........B.R.P....","..PP.......Q......R.PB..B",".Q.P....R.....N.PN......P",".P...N........R.B.R.NBQ..","....R.......B...N....RN..","P..N.RR.........N........","B..N.P......P.N....R.....","....N.........N...RB..PR.","P.B........R..P..PN..R...","....R..P.....Q......BNRP.","....N.PB......RR....BN.P.",".P...........Q.P...R..N.."];
+const PUZZLE_EPOCH = '2026-12-15';   // puzzle #1 (a Tuesday)
+const PZ_N = 5, PZ_NAMES = { Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
 function puzzleNumber(day = todayKey()) { return Math.max(1, dayDiff(PUZZLE_EPOCH, day) + 1); }
-function puzzleFor(no) {
-  const list = PUZZLES; const p = list[(no - 1) % list.length].split('|');
-  return { fen: p[0] + ' 0 1', key: p[1] };
+// ---- Daily puzzle: Last One Standing. Every move has to capture; finish with one piece. The same board for everyone. ----
+function puzzleFor(no) { return [...PUZZLES[(no - 1) % PUZZLES.length]]; }
+function pzCaps(b, i) {   // the squares the piece on i can capture on
+  const p = b[i], r = Math.floor(i / PZ_N), c = i % PZ_N, out = [];
+  if (p === '.') return out;
+  const line = [[1, 0], [-1, 0], [0, 1], [0, -1]], slant = [[1, 1], [1, -1], [-1, 1], [-1, -1]], far = 'QRB'.includes(p);
+  const dirs = p === 'R' ? line : p === 'B' ? slant : p === 'Q' ? [...line, ...slant] : p === 'P' ? [[-1, -1], [-1, 1]] : [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
+  for (const [dr, dc] of dirs) {
+    let y = r + dr, x = c + dc;
+    while (y >= 0 && x >= 0 && y < PZ_N && x < PZ_N) {
+      if (b[y * PZ_N + x] !== '.') { out.push(y * PZ_N + x); break; }
+      if (!far) break;
+      y += dr; x += dc;
+    }
+  }
+  return out;
+}
+function pzAfter(b, from, to) { const n = b.slice(); n[to] = n[from]; n[from] = '.'; return n; }
+function pzCount(b) { return b.filter(x => x !== '.').length; }
+function pzSolve(b, seen = new Set()) {   // a way to finish from here, or null
+  if (pzCount(b) === 1) return [];
+  const key = b.join(''); if (seen.has(key)) return null; seen.add(key);
+  for (let i = 0; i < b.length; i++) for (const q of pzCaps(b, i)) { const rest = pzSolve(pzAfter(b, i, q), seen); if (rest) return [[i, q], ...rest]; }
+  return null;
 }
 function puzzleSolvedToday() { return !!STATS.puzzle.done[puzzleNumber()]; }
 function refreshStatsBadges() {
@@ -9218,84 +9239,76 @@ function refreshStatsBadges() {
 }
 let pz = null;
 function openPuzzle() {
-  const no = puzzleNumber(), P = puzzleFor(no);
-  const st0 = fenToState(P.fen);
-  if (!st0) return;
-  const side = st0.turn;
-  const body = openSheet('puzzle-sheet', `Daily puzzle #${no}`, `${side === WHITE ? 'White' : 'Black'} to move · checkmate in 2`);
-  pz = { alive: true, no, key: P.key, side, state: st0, start: st0, phase: 0, tries: 0, sel: null, last: null, hint: false, solved: !!STATS.puzzle.done[no], replay: false };
+  const no = puzzleNumber(), start = puzzleFor(no);
+  const body = openSheet('puzzle-sheet', `Last One Standing #${no}`, 'Daily puzzle');
+  pz = { alive: true, no, start, b: start, past: [], misses: 0, sel: null, last: null, hint: false, hintSq: null, solved: !!STATS.puzzle.done[no] };
   track('puzzle_open', { puzzle_no: no, already_solved: pz.solved ? 1 : 0 });
 
   const boardEl = el('div', 'pz-board'); boardEl.setAttribute('role', 'grid'); boardEl.setAttribute('aria-label', 'Puzzle board');
-  const status = el('div', 'pz-status');
-  const meta = el('div', 'pz-meta');
-  const acts = el('div', 'sheet-actions');
-  const hintBtn = el('button', 'sheet-btn', 'Hint'), resetBtn = el('button', 'sheet-btn', 'Start over'), shareBtn = el('button', 'sheet-btn primary', 'Share');
-  acts.append(hintBtn, resetBtn, shareBtn);
-  body.append(boardEl, status, meta, acts);
-  pz.boardEl = boardEl; pz.status = status; pz.meta = meta; pz.shareBtn = shareBtn; pz.hintBtn = hintBtn;
+  const status = el('div', 'pz-status'), meta = el('div', 'pz-meta'), acts = el('div', 'sheet-actions pz-acts');
+  status.setAttribute('role', 'status');
+  const undoBtn = el('button', 'sheet-btn', 'Undo'), resetBtn = el('button', 'sheet-btn', 'Start over'), hintBtn = el('button', 'sheet-btn', 'Hint'), shareBtn = el('button', 'sheet-btn primary', 'Share');
+  acts.append(undoBtn, resetBtn, hintBtn, shareBtn);
+  body.append(el('div', 'pz-goal', 'Every move must capture. Finish with one piece.'), boardEl, status, meta, acts);
+  Object.assign(pz, { boardEl, status, meta, shareBtn, hintBtn, undoBtn, resetBtn });
 
+  undoBtn.addEventListener('click', () => {
+    if (pz.busy || pz.solvedNow || !pz.past.length) return;
+    const p = pz.past.pop(), m = pz.last;
+    Object.assign(pz, { b: p.b, last: p.last, sel: null, hintSq: null });
+    pzTell(); drawPuzzle(); pzSlide(m.to, m.from, null);
+    if (!motionReduced()) pzImg(m.to)?.animate([{ opacity: 0, transform: 'scale(0.7)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: 100, easing: 'ease-out', fill: 'backwards' });
+  });
+  resetBtn.addEventListener('click', () => {
+    if (pz.busy) return;
+    pz.boardEl.classList.remove('solved');
+    Object.assign(pz, { b: pz.start, past: [], sel: null, last: null, hintSq: null, solvedNow: false });
+    pzTell(); drawPuzzle();
+  });
   hintBtn.addEventListener('click', () => {
-    if (pz.solvedNow) return;
+    if (pz.solvedNow || pz.busy) return;
     pz.hint = true;
-    const target = pz.phase === 0 ? pz.key : (mateReplies(pz.state)[0] && moveToUci(mateReplies(pz.state)[0]));
-    pz.hintSq = target ? target.slice(0, 2) : null;
-    say('Move the highlighted piece.', '');
-    track('puzzle_hint', { puzzle_no: no, step: pz.phase });
+    const way = pzSolve(pz.b);
+    track('puzzle_hint', { puzzle_no: no, step: pz.past.length });
+    // the first hint is the piece to move; asking again shows where it goes
+    const again = way && pz.hintSq && pz.hintSq.length === 1 && pz.hintSq[0] === way[0][0];
+    pz.sel = null; pz.hintSq = way ? (again ? way[0] : [way[0][0]]) : null;
+    say(!way ? 'No way to finish from here. Undo.' : again ? `Take the ${PZ_NAMES[pz.b[way[0][1]]]}.` : `Move this ${PZ_NAMES[pz.b[way[0][0]]]}.`, way ? '' : 'bad');
     drawPuzzle();
   });
-  resetBtn.addEventListener('click', () => { pz.boardEl.classList.remove('solved', 'fresh'); pz.matedSq = null; pz.state = pz.start; pz.phase = 0; pz.sel = null; pz.last = null; pz.hintSq = null; pz.solvedNow = false; say(pz.solved ? 'Already solved. Play it again?' : 'Your move.', ''); drawPuzzle(); });
   shareBtn.addEventListener('click', sharePuzzle);
-
-  say(pz.solved ? 'Already solved. Play it again?' : 'Your move.', '');
-  drawPuzzle();
+  pzTell(); drawPuzzle();
 }
+const pzStuck = () => !pz.solvedNow && pzCount(pz.b) > 1 && !pz.b.some((p, i) => pzCaps(pz.b, i).length);
 function say(text, cls) {
   if (!pz) return;
   pz.status.textContent = text; pz.status.className = 'pz-status' + (cls ? ' ' + cls : '');
   void pz.status.offsetWidth; pz.status.classList.add('say');
 }
+function pzTell() {   // what's true of the board now
+  const n = pzCount(pz.b);
+  if (!pz.past.length) say(pz.solved ? 'Already solved. Play it again?' : 'Tap a piece to see what it can take.', '');
+  else if (pzStuck()) say(`${n} pieces left. Undo or start over.`, 'bad');
+  else say(`${n} pieces left.`, '');
+}
 // slides the piece now standing on `to` in from `from`; a captured piece shrinks away underneath
-function pzSq(name) { return pz && pz.boardEl.querySelector(`.pz-sq[data-sq="${name}"]`); }
+const pzImg = (i) => pz.boardEl.children[i]?.querySelector('img:not(.pz-cap-ghost)');
 function pzSlide(from, to, captured, ms = 300) {
-  const a = pzSq(from), b = pzSq(to); if (!a || !b) return;
-  pz.boardEl.classList.add('fresh');
-  if (motionReduced()) return;
-  const img = b.querySelector('img:not(.pz-cap-ghost)');
+  const a = pz.boardEl.children[from], b = pz.boardEl.children[to], img = pzImg(to);
+  if (!a || !b || !img || motionReduced()) return Promise.resolve();
   if (captured) {
-    const c = document.createElement('img'); c.src = PIECE_SVGS[captured]; c.alt = '';
-    c.className = 'pz-cap-ghost' + (captured[0] === 'b' ? ' bp' : '');
+    const c = document.createElement('img'); c.src = PIECE_SVGS['w' + captured.toLowerCase()]; c.alt = ''; c.className = 'pz-cap-ghost';
     b.insertBefore(c, b.firstChild);
     c.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 1, transform: 'scale(1)', offset: 0.5 }, { opacity: 0, transform: 'scale(0.6)' }],
       { duration: ms + 140, easing: 'ease-in', fill: 'forwards' }).finished.then(() => c.remove(), () => c.remove());
   }
-  if (!img) return;
   const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
   b.style.zIndex = '3';
-  img.animate([
+  return img.animate([
     { transform: `translate(${ra.left - rb.left}px, ${ra.top - rb.top}px) scale(1)` },
     { transform: `translate(${(ra.left - rb.left) * 0.45}px, ${(ra.top - rb.top) * 0.45}px) scale(1.08)`, offset: 0.55 },
     { transform: 'none' }
   ], { duration: ms, easing: 'cubic-bezier(0.3, 0.7, 0.25, 1)' }).finished.then(() => { b.style.zIndex = ''; }, () => {});
-}
-function pzSlideMove(mv, beforeState, back) {
-  const f = encodeSquare(mv.fromR, mv.fromC), t = encodeSquare(mv.toR, mv.toC);
-  const cap = beforeState.board[mv.toR][mv.toC];
-  if (!back) pzSlide(f, t, cap);
-  else {
-    pzSlide(t, f, null);
-    if (cap && !motionReduced()) { const im = pzSq(t)?.querySelector('img'); im && im.animate([{ opacity: 0, transform: 'scale(0.7)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 120, easing: 'ease-out', fill: 'backwards' }); }
-  }
-  if (mv.isCastle) {
-    const row = mv.fromR, rf = mv.isCastle === 'K' ? 7 : 0, rt = mv.isCastle === 'K' ? 5 : 3;
-    back ? pzSlide(encodeSquare(row, rt), encodeSquare(row, rf), null) : pzSlide(encodeSquare(row, rf), encodeSquare(row, rt), null);
-  }
-}
-function pzWrong(mv) { pzSq(encodeSquare(mv.toR, mv.toC))?.classList.add('wrong'); }
-function mateReplies(st) {
-  const out = [];
-  for (const m of generateLegalMoves(st)) { const n = applyMoveToState(st, m); if (isKingInCheck(n, n.turn) && !generateLegalMoves(n).length) out.push(m); }
-  return out;
 }
 function nextPuzzleIn() {
   const now = new Date(), next = new Date(now); next.setHours(24, 0, 0, 0);
@@ -9304,131 +9317,84 @@ function nextPuzzleIn() {
 }
 function drawPuzzle() {
   if (!pz || !pz.alive) return;
-  const { boardEl, state, side } = pz;
+  const { boardEl, b } = pz, stuck = pzStuck(), can = pz.sel === null ? [] : pzCaps(b, pz.sel);
   boardEl.innerHTML = '';
-  const flip = side === BLACK;
-  const legal = pz.sel ? generateLegalMoves(state).filter(m => m.fromR === pz.sel.r && m.fromC === pz.sel.c) : [];
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
-    const r = flip ? 7 - i : i, c = flip ? 7 - j : j;
-    const sq = el('div', 'pz-sq ' + ((r + c) % 2 ? 'd' : 'l'));
-    const name = encodeSquare(r, c);
-    sq.dataset.sq = name; sq.setAttribute('role', 'gridcell');
-    const p = state.board[r][c];
-    if (p) { const img = document.createElement('img'); img.src = PIECE_SVGS[p]; img.alt = ''; if (p[0] === 'b') img.className = 'bp'; sq.appendChild(img); sq.setAttribute('aria-label', `${name} ${p[0] === 'w' ? 'white' : 'black'} ${formatPieceName(p[1])}`); }
-    else sq.setAttribute('aria-label', name);
-    if (pz.sel && pz.sel.r === r && pz.sel.c === c) sq.classList.add('sel');
-    if (pz.hintSq === name) sq.classList.add('hint');
-    if (pz.solvedNow && pz.matedSq === name) sq.classList.add('mated');
-    if (pz.last && ((pz.last.fromR === r && pz.last.fromC === c) || (pz.last.toR === r && pz.last.toC === c))) sq.classList.add('last');
-    const mv = legal.find(m => m.toR === r && m.toC === c);
-    if (mv) sq.classList.add(p ? 'cap' : 'dot');
-    if (j === 0) sq.appendChild(el('span', 'co', String(8 - r)));
-    if (i === 7) sq.appendChild(el('span', 'co f', FILES[c]));
-    sq.addEventListener('click', () => onPuzzleTap(r, c));
+  b.forEach((p, i) => {
+    const r = Math.floor(i / PZ_N), c = i % PZ_N, sq = el('div', 'pz-sq ' + ((r + c) % 2 ? 'd' : 'l')), where = `row ${r + 1}, column ${c + 1}`;
+    sq.setAttribute('role', 'gridcell'); sq.setAttribute('aria-label', p === '.' ? `${where}, empty` : `${PZ_NAMES[p]}, ${where}`);
+    if (p !== '.') { const img = document.createElement('img'); img.src = PIECE_SVGS['w' + p.toLowerCase()]; img.alt = ''; sq.appendChild(img); }
+    if (pz.sel === i) sq.classList.add('sel');
+    if (can.includes(i)) sq.classList.add('cap');
+    if (pz.hintSq && pz.hintSq.includes(i)) sq.classList.add('hint');
+    if (pz.last && (pz.last.from === i || pz.last.to === i)) sq.classList.add('last');
+    if (stuck && p !== '.') sq.classList.add('left');
+    sq.addEventListener('click', () => onPuzzleTap(i));
     boardEl.appendChild(sq);
-  }
+  });
   const P = STATS.puzzle;
   pz.meta.textContent = '';
-  pz.meta.append(el('span', null, `Tries: ${pz.tries}`), el('span', null, `Solved: ${P.solved}`), el('span', null, `Streak: ${puzzleStreakNow()}${puzzleStreakNow() ? ' 🔥' : ''}`));
+  pz.meta.append(el('span', null, `Solved: ${P.solved}`), el('span', null, `Streak: ${puzzleStreakNow()}${puzzleStreakNow() ? ' 🔥' : ''}`));
   if (pz.solved) pz.meta.append(el('span', null, `Next puzzle in ${nextPuzzleIn()}`));
   pz.shareBtn.disabled = !pz.solved; pz.shareBtn.hidden = !pz.solved;
-  pz.hintBtn.disabled = !!pz.solvedNow;
+  pz.hintBtn.hidden = pz.undoBtn.hidden = !!pz.solvedNow;
+  pz.undoBtn.disabled = pz.resetBtn.disabled = !pz.past.length;
+  pz.undoBtn.classList.toggle('primary', stuck);
 }
-function onPuzzleTap(r, c) {
+function onPuzzleTap(i) {
   if (!pz || pz.busy || pz.solvedNow) return;
-  const st = pz.state, p = st.board[r][c];
-  if (pz.sel) {
-    const opts = generateLegalMoves(st).filter(m => m.fromR === pz.sel.r && m.fromC === pz.sel.c && m.toR === r && m.toC === c);
-    if (opts.length) {
-      let mv = opts.find(m => !m.promotion || m.promotion === 'q') || opts[0];
-      if (pz.phase === 0) { const k = opts.find(m => moveToUci(m) === pz.key); if (k) mv = k; }
-      pz.sel = null; playPuzzleMove(mv); return;
-    }
-  }
-  if (p && p[0] === pz.side) { pz.sel = { r, c }; drawPuzzle(); return; }
-  pz.sel = null; drawPuzzle();
+  if (pz.sel !== null && pzCaps(pz.b, pz.sel).includes(i)) { playPuzzleMove(pz.sel, i); return; }
+  if (pz.b[i] === '.' || pz.sel === i) { pz.sel = null; if (!pzStuck()) pzTell(); drawPuzzle(); return; }
+  if (pzStuck()) return;
+  pz.sel = i; pz.hintSq = pz.hintSq && pz.hintSq[0] === i ? pz.hintSq : null;
+  if (soundOn) sfxSelectPiece();
+  if (!pzCaps(pz.b, i).length) say(`This ${PZ_NAMES[pz.b[i]]} can't take anything yet.`, ''); else pzTell();
+  drawPuzzle();
 }
-function shakeBoard() { pz.boardEl.classList.remove('pz-shake'); void pz.boardEl.offsetWidth; pz.boardEl.classList.add('pz-shake'); }
-function playPuzzleMove(mv) {
-  const before = pz.state;
-  const after = applyMoveToState(before, mv);
-  if (pz.phase === 0) {
-    if (moveToUci(mv) !== pz.key) {
-      pz.tries++;
-      // show the try, then put it back
-      pz.state = after; pz.last = mv; drawPuzzle(); pzSlideMove(mv, before); pzWrong(mv);
-      say('Not that one. Try again.', 'bad');
-      if (typeof sfxClick === 'function' && soundOn) sfxClick();
-      track('puzzle_attempt', { puzzle_no: pz.no, correct: 0 });
-      pz.busy = true;
-      setTimeout(() => { if (!pz || !pz.alive) return; pz.busy = false; pz.state = before; pz.last = null; drawPuzzle(); pzSlideMove(mv, before, true); }, 950);
-      return;
-    }
-    pz.tries++;
-    track('puzzle_attempt', { puzzle_no: pz.no, correct: 1 });
-    pz.state = after; pz.last = mv; pz.phase = 1; pz.hintSq = null; drawPuzzle(); pzSlideMove(mv, before);
-    say('Good move!', 'good');
-    if (soundOn) sfxMove(before.board[mv.fromR][mv.fromC], mv);
-    pz.busy = true;
-    setTimeout(() => {
-      if (!pz || !pz.alive) return;
-      // their reply: the defence that leaves the fewest ways to mate (the toughest one)
-      const replies = generateLegalMoves(pz.state);
-      let best = null, bestN = Infinity;
-      for (const m of replies) { const n = mateReplies(applyMoveToState(pz.state, m)).length + Math.random() * 0.5; if (n < bestN) { bestN = n; best = m; } }
-      const pre = pz.state;
-      if (best) { if (soundOn) sfxMove(pz.state.board[best.fromR][best.fromC], best); pz.state = applyMoveToState(pz.state, best); pz.last = best; }
-      pz.busy = false; pz.afterReply = pz.state;
-      say('Now finish it.', '');
-      drawPuzzle();
-      if (best) pzSlideMove(best, pre);
-    }, 800);
-    return;
-  }
-  // step two: it must be mate
-  if (isKingInCheck(after, after.turn) && !generateLegalMoves(after).length) {
-    pz.state = after; pz.last = mv; pz.solvedNow = true;
-    const kr = after.board.findIndex(r => r.includes(after.turn + 'k'));
-    pz.matedSq = kr >= 0 ? encodeSquare(kr, after.board[kr].indexOf(after.turn + 'k')) : null;
-    if (soundOn) sfxRoundWin();
-    puzzleSolved();   // (this redraws the board, so the slide comes after it)
-    pzSlideMove(mv, before);
-    pz.boardEl.classList.add('solved');
-    return;
-  }
-  pz.state = after; pz.last = mv; drawPuzzle(); pzSlideMove(mv, before); pzWrong(mv);
-  say('Not checkmate. Try again.', 'bad');
-  track('puzzle_attempt', { puzzle_no: pz.no, correct: 0, step: 2 });
-  pz.busy = true;
-  setTimeout(() => { if (!pz || !pz.alive) return; pz.busy = false; pz.state = pz.afterReply; pz.last = null; drawPuzzle(); pzSlideMove(mv, before, true); }, 950);
+async function playPuzzleMove(from, to) {
+  const me = pz, gone = me.b[to], who = 'w' + me.b[from].toLowerCase();
+  me.past.push({ b: me.b, last: me.last });
+  Object.assign(me, { b: pzAfter(me.b, from, to), last: { from, to }, sel: null, hintSq: null, busy: true });
+  const won = pzCount(me.b) === 1, stuck = pzStuck();
+  if (won) me.solvedNow = true;
+  if (soundOn) sfxCapture(who);
+  if (!won) { if (stuck) me.misses++; pzTell(); }
+  drawPuzzle();
+  if (stuck || won) track('puzzle_attempt', { puzzle_no: me.no, correct: won ? 1 : 0 });
+  await pzSlide(from, to, gone);
+  if (pz !== me || !me.alive) return;
+  me.busy = false;
+  if (!won) return;
+  puzzleSolved(); me.boardEl.classList.add('solved');
+  if (!motionReduced()) pzImg(to)?.animate([{ transform: 'none' }, { transform: 'translateY(-22%) scale(1.22)', offset: 0.35 }, { transform: 'none', offset: 0.7 }, { transform: 'translateY(-7%) scale(1.05)', offset: 0.84 }, { transform: 'none' }], { duration: 820, easing: 'ease-in-out' });
 }
 function puzzleSolved() {
-  const P = STATS.puzzle, t = todayKey(), first = !P.done[pz.no];
+  const P = STATS.puzzle, t = todayKey(), first = !P.done[pz.no], tries = pz.misses + 1;
   if (first) {
-    P.done[pz.no] = { tries: pz.tries, hint: pz.hint ? 1 : 0 };
+    P.done[pz.no] = { tries, hint: pz.hint ? 1 : 0 };
     const doneKeys = Object.keys(P.done); if (doneKeys.length > 400) delete P.done[doneKeys[0]];
     P.solved++;
-    if (pz.tries === 1 && !pz.hint) P.firstTry = (P.firstTry || 0) + 1;
+    if (tries === 1 && !pz.hint) P.firstTry = (P.firstTry || 0) + 1;
     if (P.last !== t) { P.streak = (P.last && dayDiff(P.last, t) === 1) ? P.streak + 1 : 1; P.last = t; P.best = Math.max(P.best, P.streak); }
     markPlayedToday();
     saveStats();
     const ids = ['puzzle1', ...commonUnlocks()];
-    if (pz.tries === 1 && !pz.hint) ids.push('puzzle_sharp');
+    if (tries === 1 && !pz.hint) ids.push('puzzle_sharp');
     if (P.streak >= 7) ids.push('puzzle7');
     unlock(ids);
-    track('puzzle_solved', { puzzle_no: pz.no, tries: pz.tries, hint: pz.hint ? 1 : 0, streak: P.streak });
+    track('puzzle_solved', { puzzle_no: pz.no, tries, hint: pz.hint ? 1 : 0, streak: P.streak });
     trackUser();
   }
   pz.solved = true;
-  say(`Checkmate! Solved in ${pz.tries} ${pz.tries === 1 ? 'try' : 'tries'}${pz.hint ? ' (with a hint)' : ''}.`, 'good');
+  const who = PZ_NAMES[pz.b.find(x => x !== '.')];
+  say(`The ${who} is the last one standing! ${tries === 1 ? 'First try' : `${tries} tries`}${pz.hint ? ', with a hint' : ''}.`, 'good');
   drawPuzzle();
   refreshStatsBadges();
 }
 async function sharePuzzle() {
-  const rec = STATS.puzzle.done[pz.no] || { tries: pz.tries };
+  const rec = STATS.puzzle.done[pz.no] || { tries: pz.misses + 1 };
   const streak = puzzleStreakNow();
-  const marks = rec.tries <= 1 ? '✅' : '❌'.repeat(Math.min(rec.tries - 1, 5)) + '✅';
-  const text = `Daily chess puzzle #${pz.no} ♟️\n${marks} solved in ${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}${rec.hint ? ' (hint)' : ''}${streak > 1 ? `\n🔥 ${streak}-day streak` : ''}\nplayonlinechess.org`;
+  const marks = '❌'.repeat(Math.min(rec.tries - 1, 5)) + '✅';
+  const text = `Last One Standing #${pz.no} ♟️\n${marks} ${rec.tries === 1 ? 'first try' : `${rec.tries} tries`}${rec.hint ? ' (hint)' : ''}${streak > 1 ? `\n🔥 ${streak}-day streak` : ''}\nplayonlinechess.org`;
   track('share', { content_type: 'puzzle', puzzle_no: pz.no });
   try {
     if (navigator.share) { await navigator.share({ text }); return; }
@@ -9443,7 +9409,7 @@ function wireStatsUi() {
   const row = document.getElementById('topbar-row1');
   const diff = document.getElementById('difficulty-btn');
   if (row && diff && !document.getElementById('puzzle-btn')) {
-    const pb = document.createElement('button'); pb.id = 'puzzle-btn'; pb.type = 'button'; pb.textContent = '🧩 Puzzle'; pb.title = 'Daily puzzle';
+    const pb = document.createElement('button'); pb.id = 'puzzle-btn'; pb.type = 'button'; pb.textContent = '🧩 Puzzle'; pb.title = 'Last One Standing, the daily puzzle';
     const sb = document.createElement('button'); sb.id = 'stats-btn'; sb.type = 'button'; sb.textContent = '📊 Stats'; sb.title = 'Your stats';
     row.insertBefore(sb, diff); row.insertBefore(pb, sb);
     pb.addEventListener('click', () => openPuzzle());
@@ -9452,7 +9418,7 @@ function wireStatsUi() {
   const alt = document.querySelector('#mode-select .mode-alt-row');
   if (alt && !document.getElementById('menu-puzzle')) {
     const r2 = document.createElement('div'); r2.className = 'mode-alt-row menu-extra-row';
-    r2.innerHTML = '<button class="mode-btn mode-alt" id="menu-puzzle" type="button">🧩 Daily puzzle<span class="mode-sub">New every day</span></button>'
+    r2.innerHTML = '<button class="mode-btn mode-alt" id="menu-puzzle" type="button">🧩 Daily puzzle<span class="mode-sub">Last One Standing</span></button>'
       + '<button class="mode-btn mode-alt" id="menu-stats" type="button">📊 Your stats<span class="mode-sub">Rating and achievements</span></button>';
     alt.after(r2);
     document.getElementById('menu-puzzle').addEventListener('click', () => { closeModeSelect(); openPuzzle(); });
