@@ -9581,7 +9581,7 @@ const Friend = (() => {
   const API = LOCAL ? `${location.origin}/live` : `https://live.${A.site}`;
   const KEY = A.game + '_friend_games_v1', CODE_RE = /^[A-Z]{3,8}-[1-9]\d{2}$/, EMOTES = ['👋', '😀', '😮', '🤔', '👏', '😅', '🙈', '🤝'];
   const SITE = { checkers: ['checkers', 'playonlinecheckers.org'], chess: ['chess', 'playonlinechess.org'], connect4: ['Connect 4', 'connect4game.com'] };
-  let on = false, parked = false, code = '', st = null, ws = null, tries = 0, retry = null, beat = null, lastHeard = 0, joining = false, wantJoin = false;
+  let on = false, parked = false, code = '', st = null, ws = null, tries = 0, retry = null, beat = null, lastHeard = 0, joining = false, wantJoin = false, byCode = false;
   let round = -1, pumping = false, pumpAgain = false, sentKey = '', endShown = '', line = '', mood = 'idle', was = null, focusBack = null, title0 = document.title, reached = false;
 
   // ---- what the robot says. He's the host: he never takes a side. ----
@@ -9603,7 +9603,9 @@ const Friend = (() => {
   const games = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   function remember(c, more) { const g = games(); g[c] = { ...g[c], ...more, at: Date.now() }; const old = Object.keys(g).sort((a, b) => g[b].at - g[a].at).slice(20); for (const k of old) delete g[k]; try { localStorage.setItem(KEY, JSON.stringify(g)); } catch {} }
   function forget(c) { const g = games(); delete g[c]; try { localStorage.setItem(KEY, JSON.stringify(g)); } catch {} }
-  const log = (name, p) => { try { if (typeof gtag === 'function') gtag('event', name, { mode: 'friend', ...p }); } catch {} };
+  // Counts for Google Analytics: no codes, names or moves. friend_create = a game was set up, friend_invite = its invite was sent
+  // or copied (once per game), friend_open = somebody opened an invite, friend_join = they joined it (method: link or code).
+  const log = (name, p) => { if (LOCAL) return; try { if (typeof gtag === 'function') gtag('event', name, { mode: 'friend', ...p }); } catch {} };
 
   // ---- connection ----
   const send = (o) => { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; };
@@ -9626,11 +9628,11 @@ const Friend = (() => {
     if (m.t === 'none') { const c = code; forget(c); const wasOn = on; quit(); return showStart(wasOn ? `Game ${c} has finished and been cleared away.` : `There's no game called ${c}. Check the code and try again.`); }
     if (m.t === 'door') {
       const c = code;
-      if (m.game !== A.game) { hangUp(); code = ''; const [n, s] = SITE[m.game]; return dialog(`<h2>That's a ${n} game</h2><p>${c} is being played on ${s}.</p><a class="fr-btn main" style="text-decoration:none;display:grid;place-items:center" href="https://${s}/#g=${c}">Go to ${s}</a><button class="fr-btn" data-x>Close</button>`); }
+      if (m.game !== A.game) { hangUp(); code = ''; const [n, s] = SITE[m.game]; return dialog(`<h2>That's a ${n} game</h2><p>${c} is being played on ${s}.</p><button class="fr-btn main" data-go data-track="friend-other-site">Go to ${s}</button><button class="fr-btn" data-x>Close</button>`), tap('[data-go]', () => { location.href = `https://${s}/#g=${c}`; }); }
       if (m.full) { forget(c); quit(); return showStart(`Two people are already playing ${c}. If one of them is you, open it in the browser you started with.`); }
       hangUp(); return showDoor(c);
     }
-    if (m.t === 'seat') { remember(code, { token: m.token }); log('friend_join'); return; }
+    if (m.t === 'seat') { remember(code, { token: m.token }); log('friend_join', { method: byCode ? 'code' : 'link' }); return; }
     if (m.t === 'emote') return popEmote(EMOTES[m.e], true);
     if (m.t === 'state') { tries = 0; reached = true; wantJoin = false; takeState(m); }
   }
@@ -9712,7 +9714,7 @@ const Friend = (() => {
     on = false; parked = true; document.title = title0; shut(); document.body.classList.remove('fr-on'); $('fr-bar')?.remove(); $('fr-emotes')?.remove();
     A.leave(); history.replaceState(null, '', location.pathname + location.search); requestAnimationFrame(sizeBoard);
   }
-  function open(c, join) { if (on && c === code) { shut(); return; } if (on) quit(); parked = false; code = c; wantJoin = !!join; tries = 0; dial(); }
+  function open(c, join) { if (on && c === code) { shut(); return; } if (on) quit(); parked = false; code = c; wantJoin = byCode = !!join; tries = 0; dial(); }
 
   async function create(btn) {
     btn.disabled = true; btn.textContent = 'Setting up…'; fail('');
@@ -9726,13 +9728,14 @@ const Friend = (() => {
 
   // ---- sharing ----
   const link = () => `${LOCAL ? location.origin + location.pathname : 'https://' + A.site + '/'}#g=${code}`;
+  function invited(method) { const g = games()[code]; if (!g || g.invited || !st || st.you !== 0 || st.joined) return; remember(code, { invited: true }); log('friend_invite', { method }); }
   async function share(nudge) {
     const text = nudge ? `Your move in our ${A.name} game! ${link()}` : `Play ${A.name} with me! Tap the link, or enter the code ${code} under Play a Friend. ${link()}`;
-    log('share', { content_type: nudge ? 'nudge' : 'invite' });
-    if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-    copy(text);
+    if (nudge) log('share', { content_type: 'nudge' });
+    if (navigator.share) { try { await navigator.share({ text }); if (!nudge) invited('share'); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    copy(text, !nudge);
   }
-  async function copy(text) { let ok = false; try { ok = await copyText(text); } catch {} if (ok) ping('🔗', 'COPIED. NOW SEND IT TO YOUR FRIEND'); else window.prompt('Copy this:', text); }
+  async function copy(text, invite) { let ok = false; try { ok = await copyText(text); } catch {} if (ok && invite) invited('copy'); if (ok) ping('🔗', 'COPIED. NOW SEND IT TO YOUR FRIEND'); else window.prompt('Copy this:', text); }
   function ping(_icon, words) { showAnnouncement(words, '', A.tone, 1900); }
 
   // ---- dialogs ----
@@ -9755,7 +9758,7 @@ const Friend = (() => {
     dialog(`${botHtml('happy')}<h2>Play a Friend</h2><p>One link for the whole game. Play live, or take your turns whenever you like.</p><p class="fr-err" role="alert"></p>
       <button class="fr-btn main" data-new>Start a new game</button>
       <form class="fr-row"><input id="fr-code-in" aria-label="Game code" placeholder="Type a code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="fr-btn" data-join type="submit">Join</button></form>
-      ${mine.length ? `<div class="fr-list">${mine.map(c => `<button class="fr-btn fr-game" data-c="${c}"><b>${c}</b><span>${g[c].over ? 'Finished' : !g[c].joined ? 'Waiting for friend' : g[c].turn ? 'Your turn' : "Friend's turn"}</span></button>`).join('')}</div>` : ''}
+      ${mine.length ? `<div class="fr-list">${mine.map(c => `<button class="fr-btn fr-game" data-track="friend-saved-game" data-c="${c}"><b>${c}</b><span>${g[c].over ? 'Finished' : !g[c].joined ? 'Waiting for friend' : g[c].turn ? 'Your turn' : "Friend's turn"}</span></button>`).join('')}</div>` : ''}
       <button class="fr-btn" data-x>${on ? 'Back to game' : 'Close'}</button>`, 'start');
     fail(err); tap('[data-new]', create);
     $('fr-card').querySelector('form').addEventListener('submit', (e) => {
@@ -9765,6 +9768,7 @@ const Friend = (() => {
     $('fr-card').querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { sfxClick(); const c = b.dataset.c; dialog(`<h2>Opening ${c}…</h2><button class="fr-btn" data-no>Cancel</button>`, 'wait'); tap('[data-no]', () => { if (!on) quit(); shut(); }); open(c); }));
   }
   function showDoor(c) {
+    try { const k = KEY + ':open'; if (sessionStorage.getItem(k) !== c) { sessionStorage.setItem(k, c); log('friend_open'); } } catch { log('friend_open'); }
     code = c; dialog(`${botHtml('happy')}<h2>Your friend wants to play ${A.name}</h2><p>You'll be ${A.sideName(A.sides[1])}. They go first.</p><p class="fr-err" role="alert"></p><button class="fr-btn main" data-in>Join the game</button><button class="fr-btn" data-x>Not now</button>`, 'door');
     tap('[data-in]', (b) => { b.disabled = true; code = c; wantJoin = true; tries = 0; dial(); });
   }
@@ -9772,7 +9776,7 @@ const Friend = (() => {
     dialog(`<h2>Invite your friend</h2><p>Send the link, or have them type this code under Play a Friend.</p><div class="fr-code">${code}</div>
       <button class="fr-btn main" data-s>Send the link</button><div class="fr-row"><button class="fr-btn" data-l>Copy link</button><button class="fr-btn" data-x>Go to the board</button></div>
       <p class="fr-note">${myTurn() ? 'You go first. Make your move now, or wait for them.' : 'Your move is made. It will be waiting for them.'}</p>`, 'invite');
-    tap('[data-s]', () => share()); tap('[data-l]', () => copy(link()));
+    tap('[data-s]', () => share()); tap('[data-l]', () => copy(link(), true));
   }
   function showMenu() {
     const playing = st.joined && !st.over;
