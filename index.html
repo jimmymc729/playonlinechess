@@ -104,7 +104,7 @@
   .more-games-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 16px auto 0; font-size: 13px; font-weight: 700; }
   .more-games-row > span { opacity: 0.7; margin-right: 2px; }
   .more-games-row .more-games { margin: 0; }
-  @media (max-width: 600px) { .more-games-row { flex-wrap: nowrap; gap: 6px; font-size: 12px; } .more-games-row > span, .more-games-row .more-games { white-space: nowrap; } .more-games-row .more-games { font-size: 12px; padding: 7px 10px; } .more-games-row .more-games span { display: none; } } @media (max-width: 359px) { .more-games-row > span { display: none; } }
+  @media (max-width: 600px) { .more-games-row { flex-wrap: nowrap; gap: 6px; font-size: 12px; } .more-games-row > span, .more-games-row .more-games { white-space: nowrap; } .more-games-row .more-games { font-size: 12px; padding: 7px 10px; } .more-games-row .more-games span, .more-games-row > span { display: none; } } @media (max-width: 359px) { .more-games-row { gap: 4px; } .more-games-row .more-games { font-size: 11px; padding: 7px 8px; } }
 
   #topbar {
     padding:
@@ -2883,7 +2883,7 @@
         </div>
         <button class="mode-close-btn" id="mode-close-btn">Back to game</button>
       </div>
-      <div class="more-games-row"><span>More games</span><a class="more-games" href="https://playonlinecheckers.org" target="_blank" rel="noopener"><strong>Checkers</strong> <span aria-hidden="true">→</span></a><a class="more-games" href="https://connect4game.com" target="_blank" rel="noopener"><strong>Connect 4</strong> <span aria-hidden="true">→</span></a><a class="more-games" href="https://playonlinebattleship.com" target="_blank" rel="noopener"><strong>Sea Battle</strong> <span aria-hidden="true">→</span></a></div>
+      <div class="more-games-row"><span>More games</span><a class="more-games" href="https://playonlinecheckers.org" target="_blank" rel="noopener"><strong>Checkers</strong> <span aria-hidden="true">→</span></a><a class="more-games" href="https://connect4game.com" target="_blank" rel="noopener"><strong>Connect 4</strong> <span aria-hidden="true">→</span></a><a class="more-games" href="https://playonlinebattleship.com" target="_blank" rel="noopener"><strong>Sea Battle</strong> <span aria-hidden="true">→</span></a><a class="more-games" href="https://playonlinereversi.com" target="_blank" rel="noopener"><strong>Reversi</strong> <span aria-hidden="true">→</span></a></div>
       <p class="site-credits">Chess pieces by <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces" target="_blank" rel="noopener">Cburnett</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></p>
       <div id="active-challenges" class="hidden">
         <h3>Active Link Challenges</h3>
@@ -9576,7 +9576,7 @@ function friendAdapter() {
 }
 // ============================================================
 // Play a Friend: one link or code for the whole game (2026-12-18)
-// Shared by the checkers, chess, Connect 4 and Sea Battle sites. Edit online-play/client/friend.js, then run online-play/build.py
+// Shared by the checkers, chess, Connect 4, Sea Battle and Reversi sites. Edit online-play/client/friend.js, then run online-play/build.py
 // (and seabattle-source/build.py).
 // The server keeps the game and checks every move; this keeps the board in step with it.
 // ============================================================
@@ -9585,7 +9585,7 @@ const Friend = (() => {
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const API = LOCAL ? `${location.origin}/live` : `https://live.${A.site}`;
   const KEY = A.game + '_friend_games_v1', CODE_RE = /^[A-Z]{3,8}-[1-9]\d{2}$/, EMOTES = ['👋', '😀', '😮', '🤔', '👏', '😅', '🙈', '🤝'];
-  const SITE = { checkers: ['checkers', 'playonlinecheckers.org'], chess: ['chess', 'playonlinechess.org'], connect4: ['Connect 4', 'connect4game.com'], seabattle: ['Sea Battle', 'playonlinebattleship.com'] };
+  const SITE = { checkers: ['checkers', 'playonlinecheckers.org'], chess: ['chess', 'playonlinechess.org'], connect4: ['Connect 4', 'connect4game.com'], seabattle: ['Sea Battle', 'playonlinebattleship.com'], reversi: ['Reversi', 'playonlinereversi.com'] };
   let on = false, parked = false, code = '', st = null, ws = null, tries = 0, retry = null, beat = null, lastHeard = 0, joining = false, wantJoin = false, byCode = false, nudged = '', listJob = null, leftAt = 0, nudgedBy = '';
   let round = -1, pumping = false, pumpAgain = false, sentKey = '', endShown = '', line = '', mood = 'idle', was = null, focusBack = null, title0 = document.title, reached = false;
 
@@ -9832,11 +9832,11 @@ const Friend = (() => {
     tap('[data-o]', () => { quit(); A.menu(); });
   }
   function showDraw() { dialog(`${botHtml('thinking')}<h2>Your friend offers a draw</h2><p>Nobody wins, nobody loses.</p><button class="fr-btn main" data-y>Accept</button><button class="fr-btn" data-n>Keep playing</button>`, 'draw'); tap('[data-y]', () => { send({ t: 'draw', round }); shut(); }); tap('[data-n]', () => { send({ t: 'nodraw' }); shut(); }); }
-  const WHY = { sunk: ['You sank the whole fleet.', 'Your whole fleet was sunk.'], resigned: ['Your friend resigned.', 'You resigned.'], cleared: ['You captured every checker.', 'Every one of your checkers was captured.'], blocked: ['Your friend has no moves left.', 'You have no moves left.'], checkmate: ['Checkmate.', 'Checkmate.'], four: ['Four in a row.', 'Your friend got four in a row.'], agreed: 'You agreed to a draw.', stalemate: 'Stalemate: no legal move, and no check.', fifty: 'Fifty moves without a capture or a pawn move.', insufficient: 'Not enough pieces left to win.', repetition: 'The same position came up three times.', 'no progress': 'Forty moves each without progress.', full: 'The board is full.', 'too long': 'That was a very long game.' };
+  const WHY = { count: ['You had the most discs.', 'Your friend had the most discs.'], even: 'The same number of discs each.', wiped: ['You turned every disc on the board.', 'Every disc on the board was turned.'], sunk: ['You sank the whole fleet.', 'Your whole fleet was sunk.'], resigned: ['Your friend resigned.', 'You resigned.'], cleared: ['You captured every checker.', 'Every one of your checkers was captured.'], blocked: ['Your friend has no moves left.', 'You have no moves left.'], checkmate: ['Checkmate.', 'Checkmate.'], four: ['Four in a row.', 'Your friend got four in a row.'], agreed: 'You agreed to a draw.', stalemate: 'Stalemate: no legal move, and no check.', fifty: 'Fifty moves without a capture or a pawn move.', insufficient: 'Not enough pieces left to win.', repetition: 'The same position came up three times.', 'no progress': 'Forty moves each without progress.', full: 'The board is full.', 'too long': 'That was a very long game.' };
   function showEnd(refresh) {
     if (!st || !st.over) return; const key = `${code}:${st.round}`; if (endShown === key && !refresh) return; if (refresh && $('fr-card')?.dataset.kind !== 'end') { if (st.again[1 - st.you]) ping('', 'YOUR FRIEND WANTS A REMATCH'); return drawBar(); }
     if (endShown !== key) say('over', 'happy'); endShown = key;
-    const w = st.over.winner, won = w === st.you, why = WHY[st.over.reason] || '', me = st.again[st.you], him = st.again[1 - st.you];
+    const w = st.over.winner, won = w === st.you, why = (A.endWords && A.endWords(st.over.reason)) || WHY[st.over.reason] || '', me = st.again[st.you], him = st.again[1 - st.you];
     dialog(`${botHtml('happy')}<h2>${w == null ? "It's a draw" : won ? 'You win!' : 'Your friend wins'}</h2><p>${Array.isArray(why) ? why[won ? 0 : 1] : why}</p><p><b style="color:var(--f-text)">You ${st.wins[st.you]} – ${st.wins[1 - st.you]} Friend</b>${st.wins[2] ? `, ${st.wins[2]} draw${st.wins[2] > 1 ? 's' : ''}` : ''}</p>
       ${him && !me ? '<p>Your friend wants a rematch.</p>' : ''}<button class="fr-btn main" data-a ${me ? 'disabled' : ''}>${me ? 'Waiting for your friend…' : him ? 'Play the rematch' : 'Rematch'}</button><button class="fr-btn" data-x>Look at the board</button>`, 'end');
     tap('[data-a]', () => { if (!send({ t: 'again', round: st.round })) redial(); });
