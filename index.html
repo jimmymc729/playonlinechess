@@ -7744,7 +7744,7 @@ function buildShareLink() {
 
 function updateShareHash() {
   if (!asyncMode) {
-    if (window.location.hash) history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (window.location.hash && !/^#g=/.test(window.location.hash)) history.replaceState(null, '', window.location.pathname + window.location.search);   // (#g= is a Play a Friend link: that code tidies it up)
     return;
   }
   const hash = shareHashFromState(turn, asyncGameId);
@@ -9769,7 +9769,7 @@ const Friend = (() => {
   function shut() { const v = $('fr-veil'); if (!v) return; const door = $('fr-card').dataset.kind === 'door'; v.remove(); if (door && !on) { code = ''; history.replaceState(null, '', location.pathname + location.search); } try { focusBack?.focus({ preventScroll: true }); } catch {} focusBack = null; }
   const tap = (sel, f) => { const b = $('fr-card')?.querySelector(sel); if (b) b.addEventListener('click', (e) => { e.stopPropagation(); sfxClick(); f(b); }); };
   const fail = (t) => { const e = $('fr-card')?.querySelector('.fr-err'); if (e) e.textContent = t; };
-  function doorError(t) { if (!$('fr-card') || $('fr-card').dataset.kind === 'wait') { const c = code; code = ''; showStart(t); if (c && $('fr-code-in')) $('fr-code-in').value = c; } else { fail(t); $('fr-card').querySelectorAll('[disabled]').forEach(b => { b.disabled = false; }); } }
+  function doorError(t) { if (!$('fr-card') || $('fr-card').dataset.kind === 'wait') { const c = code; code = ''; if (!on && /^#g=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); showStart(t); if (c && $('fr-code-in')) $('fr-code-in').value = c; } else { fail(t); $('fr-card').querySelectorAll('[disabled]').forEach(b => { b.disabled = false; }); } }
 
   const gameRow = (c, g) => `<button class="fr-btn fr-game${isUp(g) ? ' up' : ''}" data-track="friend-saved-game" data-c="${c}"><b>${c}</b><span>${turnWord(g)}</span></button>`;
   function openRow(b) { b.addEventListener('click', () => { sfxClick(); const c = b.dataset.c; dialog(`<h2>Opening ${c}…</h2><button class="fr-btn" data-no>Cancel</button>`, 'wait'); tap('[data-no]', () => { if (!on) quit(); shut(); }); open(c); }); }
@@ -9883,8 +9883,8 @@ const Friend = (() => {
   $('board').addEventListener('click', () => { if (on && st && !st.over && !myTurn() && !A.busy()) poke(); });
 
   function fromHash() {
-    const m = /^#g=([A-Za-z]{3,8}-\d{3})$/.exec(location.hash); if (!m) return false;
-    const c = m[1].toUpperCase(); if (!CODE_RE.test(c)) return false; if (on && c === code) return true;
+    const m = /^#g=([a-z]{3,8})(?:-|%2d)(\d{3})(?!\d)/i.exec(location.hash); if (!m) return false;   // (a full stop or tracking text stuck on the end is fine)
+    const c = `${m[1].toUpperCase()}-${m[2]}`; if (!CODE_RE.test(c)) return false; if (on && c === code) return true;
     document.getElementById('mode-select').classList.add('hidden'); dialog(`<h2>Opening ${c}…</h2><button class="fr-btn" data-no>Cancel</button>`, 'wait'); tap('[data-no]', () => { if (!on) { quit(); A.menu(); } shut(); }); open(c); return true;
   }
   window.addEventListener('hashchange', () => { if (!fromHash() && /^#(a=1|.*&?[fm]=)/.test(location.hash)) location.reload(); });
