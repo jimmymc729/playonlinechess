@@ -1981,7 +1981,7 @@
 
   #async-turn-card,
   #round-end-card,
-  #match-end {
+  #match-end-card {
     width: min(92vw, 430px);
     border: 2px solid #35557f;
     background: #0d243f;
@@ -2178,6 +2178,12 @@
     #score { font-size: clamp(16px, 6.4vw, 22px); }
     #score .dash { margin: 0 3px; }
   }
+  /* the menu never loses its title: it scrolls from the top when it doesn't fit, and on phones it has the whole screen below the top bar, not just the board's square (2026-12-19) */
+  #mode-select { justify-content: safe center; }
+  @media (max-width: 700px), (max-width: 1000px) and (max-aspect-ratio: 11/10) {
+    #topbar { z-index: 30; }
+    #mode-select { position: fixed; inset: 0; padding-top: calc(98px + var(--safe-top)); }
+  }
   /* ---- Lighter touch: solid title, normal-case controls, fewer boxes, softer glow ---- */
   #mode-select h1 {
     background: none;
@@ -2327,7 +2333,7 @@
   html[data-mode="light"] .ready-btn.p2 { color: #2b5584; border-color: #93b5da; }
   html[data-mode="light"] .cpu-side-btn.white { background: #fbf4e2; color: #6b4f16; border-color: #dcc28a; }
   html[data-mode="light"] .cpu-side-btn.black { background: #e7eef8; color: #1f4068; border-color: #9cb9db; }
-  html[data-mode="light"] #async-turn-card, html[data-mode="light"] #round-end-card, html[data-mode="light"] #match-end { background: #ffffff; border-color: #c9d4e2; box-shadow: 0 16px 40px rgba(30, 50, 80, 0.16); }
+  html[data-mode="light"] #async-turn-card, html[data-mode="light"] #round-end-card, html[data-mode="light"] #match-end-card { background: #ffffff; border-color: #c9d4e2; box-shadow: 0 16px 40px rgba(30, 50, 80, 0.16); }
   html[data-mode="light"] #async-turn-sub, html[data-mode="light"] #round-end-sub { color: #4d6788; }
   html[data-mode="light"] .async-turn-btn, html[data-mode="light"] #next-round-btn, html[data-mode="light"] #new-match-btn,
   html[data-mode="light"] #mode-menu-btn, html[data-mode="light"] #challenge-link-btn { background: #edf3fc; color: #1c3a63; border-color: #b4c8e3; }
@@ -2377,7 +2383,7 @@
   html[data-mode="immersive"] #announce { background: rgba(6, 12, 24, 0.6); border-color: rgba(255, 255, 255, 0.18); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
   html[data-mode="immersive"] .overlay { background: rgba(4, 8, 18, 0.55); -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); }
   html[data-mode="immersive"] .mode-btn:not(.mode-main), html[data-mode="immersive"] #active-challenges,
-  html[data-mode="immersive"] #async-turn-card, html[data-mode="immersive"] #round-end-card, html[data-mode="immersive"] #match-end {
+  html[data-mode="immersive"] #async-turn-card, html[data-mode="immersive"] #round-end-card, html[data-mode="immersive"] #match-end-card {
     background: rgba(8, 16, 30, 0.55); border-color: rgba(255, 255, 255, 0.16);
   }
 
@@ -2464,7 +2470,7 @@
   html[data-mode="immersive"][data-board] #announce { background: var(--im-glass); border-color: color-mix(in srgb, var(--rb-accent) 50%, transparent); color: var(--im-text); }
   html[data-mode="immersive"][data-board] .overlay { background: color-mix(in srgb, var(--rb-shell) 50%, rgba(0, 0, 0, 0.3)); }
   html[data-mode="immersive"][data-board] .mode-btn:not(.mode-main), html[data-mode="immersive"][data-board] #active-challenges,
-  html[data-mode="immersive"][data-board] #async-turn-card, html[data-mode="immersive"][data-board] #round-end-card, html[data-mode="immersive"][data-board] #match-end {
+  html[data-mode="immersive"][data-board] #async-turn-card, html[data-mode="immersive"][data-board] #round-end-card, html[data-mode="immersive"][data-board] #match-end-card {
     background: var(--im-glass); border-color: var(--im-line);
   }
   html[data-mode="immersive"][data-board] .mode-btn.mode-main, html[data-mode="immersive"][data-board] .mode-btn.mode-main.active {
@@ -2919,11 +2925,13 @@
     </div>
 
     <div class="overlay hidden" id="match-end">
+      <div id="match-end-card">
       <h2 id="match-end-text">WHITE WINS MATCH</h2>
       <div id="match-end-actions">
         <button id="new-match-btn">PLAY AGAIN</button>
         <button id="mode-menu-btn">TRY ANOTHER MODE</button>
         <button id="challenge-link-btn" class="hidden">CHALLENGE BY LINK</button>
+      </div>
       </div>
     </div>
 
@@ -8921,7 +8929,7 @@ function recordLinkGame(status) {
 
 // ---- Result card extras: rating change, streak, Share my win, Your stats ----
 function renderResultExtras() {
-  for (const cardId of ['round-end-card', 'match-end']) {
+  for (const cardId of ['round-end-card', 'match-end-card']) {
     const card = document.getElementById(cardId); if (!card) continue;
     let box = card.querySelector('.result-extras');
     if (!box) { box = document.createElement('div'); box.className = 'result-extras'; card.appendChild(box); }
