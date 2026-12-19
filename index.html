@@ -1932,6 +1932,16 @@
     gap: 18px;
   }
 
+  #ready-overlay { flex-wrap: wrap; align-content: center; }
+  /* "Back to menu" on the screens before a game starts */
+  .menu-back-row { width: 100%; flex: none; display: flex; justify-content: center; margin-top: 4px; }
+  .menu-back-btn { min-height: 48px; padding: 10px 24px; border-radius: 12px; border: 2px solid #5a86b4; background: rgba(16, 39, 71, 0.9); color: #e4f0ff; font: inherit; font-size: 16px; font-weight: 800; letter-spacing: 0.3px; cursor: pointer; transition: background 0.12s ease, border-color 0.12s ease; }
+  .menu-back-btn:hover { background: #1d4470; border-color: #9ec3ff; }
+  .menu-back-btn:focus-visible { outline: 3px solid #fff3c0; outline-offset: 3px; }
+  html[data-mode="light"] .menu-back-btn { background: #ffffff; color: #1c3a63; border-color: #a9bcd5; }
+  html[data-mode="light"] .menu-back-btn:hover { background: #edf3fc; border-color: #6f93c0; }
+  html[data-mode="immersive"][data-board] .menu-back-btn { color: var(--im-text); border-color: var(--im-line); background: rgba(0, 0, 0, 0.4); }
+
   #cpu-side-select h2 {
     font-size: clamp(26px, 8vw, 44px);
     letter-spacing: 1px;
@@ -1943,6 +1953,7 @@
     grid-template-columns: 1fr;
     gap: 10px;
   }
+  @media (max-height: 480px) { #cpu-side-select { gap: 8px; } #cpu-side-select h2 { font-size: 22px; } #cpu-side-actions { grid-template-columns: 1fr 1fr; width: min(90%, 390px); } .menu-back-btn { min-height: 40px; padding: 6px 18px; font-size: 14px; } }
 
   .cpu-side-btn {
     border-radius: 12px;
@@ -2882,6 +2893,7 @@
     <div class="overlay hidden" id="ready-overlay">
       <button class="ready-btn p1" id="ready-p1">WHITE READY</button>
       <button class="ready-btn p2" id="ready-p2">BLACK READY</button>
+      <div class="menu-back-row"><button type="button" class="menu-back-btn"><span aria-hidden="true">←</span> Back to menu</button></div>
     </div>
 
     <div class="overlay hidden" id="cpu-side-select">
@@ -2890,6 +2902,7 @@
         <button class="cpu-side-btn white" id="cpu-side-white">Play as White</button>
         <button class="cpu-side-btn black" id="cpu-side-black">Play as Black</button>
       </div>
+      <div class="menu-back-row"><button type="button" class="menu-back-btn"><span aria-hidden="true">←</span> Back to menu</button></div>
     </div>
 
     <div class="overlay hidden" id="async-turn-overlay">
@@ -4909,6 +4922,13 @@ const CPU_PERSONA_OVERRIDES = {
 };
 
 const sessionByMode = { cpu: null, pass: null, link: null };
+let noLiveGame = true;       // nothing is being played yet (first visit, or back at the menu): don't save the empty board over a real game
+let pendingOverlay = null;   // the box to bring back if the menu is opened over it and closed again
+function savedGame(modeKey) {
+  const s = sessionByMode[modeKey]; if (!s) return false;
+  const best = Math.max(0, ...Object.values(s.scores || {}));
+  return !!s.asyncMode || ((s.moveHistory.length > 0 || best > 0) && !(s.gameOver && best >= MATCH_TARGET));
+}
 const OVERLAY_IDS = [
   'mode-select',
   'ready-overlay',
@@ -4941,6 +4961,13 @@ function showOverlay(id) {
 
 function closeModeSelect() {
   hideAllOverlays();
+  if (noLiveGame && !asyncMode) {
+    if (pendingOverlay !== 'cpu-side-select') {
+      if (!(savedGame('pass') && restoreSession('pass'))) applyMode('pass', true);
+      return;
+    }
+  }
+  if (pendingOverlay) showOverlay(pendingOverlay);
   renderBoard();
   refreshCpuTauntLoop();
 }
@@ -4958,7 +4985,9 @@ function createInitialBoard() {
   ];
 }
 
+let roundJob = 0;   // goes up whenever the board is replaced, so a move or celebration from the old game can't touch the new one
 function resetPosition() {
+  roundJob++;
   clearCpuTauntTimers();
   hideCheckmateCelebration();
   board = createInitialBoard();
@@ -7215,7 +7244,9 @@ async function playMove(move, fromHuman = false) {
   clearCpuTauntTimers();
   clearSelection();
   renderBoard();
+  const job = roundJob;
   await animateBoardMove(exact, sourcePiece);
+  if (job !== roundJob) return false;
 
   const next = applyMoveToState(state, exact);
   applyState(next);
@@ -7303,6 +7334,7 @@ function evaluateGameStatus() {
 }
 
 async function endRound(status) {
+  const job = roundJob;
   clearCpuTauntTimers();
   gameOver = true;
   winner = status.winner;
@@ -7327,6 +7359,7 @@ async function endRound(status) {
     if (status.reason === 'checkmate') {
       const celebrationMode = onePlayer && winner !== humanSide ? 'cpu' : 'human';
       await playCheckmateCelebration(CHECKMATE_CELEBRATION_MS, celebrationMode);
+      if (job !== roundJob) return;
     }
 
     if (scores[winner] >= MATCH_TARGET) {
@@ -7346,6 +7379,8 @@ async function endRound(status) {
 }
 
 function startRound() {
+  noLiveGame = false;
+  pendingOverlay = null;
   resetPosition();
   updateScore();
   renderBoard();
@@ -7376,6 +7411,8 @@ function newMatch() {
 function returnToModeSelect() {
   persistCurrentModeSession();
   clearCpuTauntTimers();
+  noLiveGame = true;
+  pendingOverlay = null;
   hideAllOverlays('mode-select');
   readyState = { w: false, b: false };
   onePlayer = false;
@@ -7387,14 +7424,6 @@ function returnToModeSelect() {
   setCpuChatVisibility();
   selectedMode = loadPreferredMode();
   updateModeMenuHighlight(selectedMode);
-}
-
-function showReadyOverlayForNextTurn() {
-  if (gameOver || onePlayer || asyncMode) return;
-  readyState = { w: false, b: false };
-  showOverlay('ready-overlay');
-  document.getElementById('ready-p1').textContent = 'WHITE READY';
-  document.getElementById('ready-p2').textContent = 'BLACK READY';
 }
 
 function applyMode(mode, fresh = false) {
@@ -7414,13 +7443,10 @@ function applyMode(mode, fresh = false) {
   hideAllOverlays();
   clearCpuTauntTimers();
 
+  pendingOverlay = null;
   if (mode === 'cpu') {
+    pendingOverlay = 'cpu-side-select';
     showOverlay('cpu-side-select');
-  }
-
-  if (mode === 'pass') {
-    readyState = { w: false, b: false };
-    showOverlay('ready-overlay');
   }
 
   if (mode === 'link') {
@@ -7545,6 +7571,7 @@ function clearSession(modeKey) {
 }
 
 function persistCurrentModeSession() {
+  if (noLiveGame && !asyncMode) return;
   const modeKey = currentModeKey();
   const snapshot = {
     mode: modeKey,
@@ -7571,6 +7598,10 @@ function restoreSession(modeKey) {
   const parsed = fenToState(snap.fen);
   if (!parsed) return false;
 
+  roundJob++;
+  busy = false;
+  clearSelection();
+  hideCheckmateCelebration();
   applyState(parsed);
   scores = { ...snap.scores };
   moveHistory = snap.moveHistory.slice();
@@ -7584,6 +7615,8 @@ function restoreSession(modeKey) {
   winner = snap.winner;
   lastMove = snap.lastMove || null;
 
+  noLiveGame = false;
+  pendingOverlay = null;
   document.getElementById('difficulty-btn').value = difficulty;
   hideAllOverlays();
   setControlVisibility();
@@ -7594,7 +7627,10 @@ function restoreSession(modeKey) {
   renderBoard();
   requestAnimationFrame(sizeBoard);
 
-  if (!gameOver && asyncMode) {
+  if (gameOver && !asyncMode) {
+    const ended = evaluateGameStatus();   // (closed on a finished game: offer the next one)
+    showRoundEndOverlay(winner ? `${formatSide(winner)} WINS ROUND` : 'DRAW', ended.ended ? `Reason: ${ended.reason.toUpperCase()}` : '');
+  } else if (!gameOver && asyncMode) {
     if (canLocalMoveInAsync()) showAsyncYourTurnPrompt();
     else showAsyncWaitingPrompt();
   } else if (!gameOver && onePlayer && turn !== humanSide) {
@@ -7607,7 +7643,9 @@ function restoreSession(modeKey) {
 
 function switchMode(mode) {
   persistCurrentModeSession();
-  if (restoreSession(mode)) return;
+  savePreferredMode(mode);
+  updateModeMenuHighlight(mode);
+  if (savedGame(mode) && restoreSession(mode)) return;
   applyMode(mode, true);
   if (mode === 'link') showAsyncYourTurnPrompt(true);
 }
@@ -7842,7 +7880,8 @@ function hideAsyncTurnOverlay() {
 function showRoundEndOverlay(title, sub) {
   document.getElementById('round-end-text').textContent = title;
   document.getElementById('round-end-sub').textContent = sub || 'Score updated.';
-  showOverlay('round-end');
+  pendingOverlay = 'round-end';
+  if (!isOverlayVisible('mode-select')) showOverlay('round-end');   // (if the menu is open, it waits there)
 }
 
 function hideRoundEndOverlay() {
@@ -7852,7 +7891,8 @@ function hideRoundEndOverlay() {
 function showMatchEndOverlay(title, sub) {
   document.getElementById('match-end-text').textContent = title;
   if (sub) document.getElementById('match-end-text').title = sub;
-  showOverlay('match-end');
+  pendingOverlay = 'match-end';
+  if (!isOverlayVisible('mode-select')) showOverlay('match-end');
 }
 
 function hideMatchEndOverlay() {
@@ -7994,6 +8034,7 @@ function doReset() {
     scores = { w: 0, b: 0 };
     updateScore();
     resetPosition();
+    pendingOverlay = 'cpu-side-select';
     showOverlay('cpu-side-select');
     renderBoard();
     return;
@@ -8015,7 +8056,7 @@ function doReset() {
   updateScore();
   resetPosition();
   renderBoard();
-  showReadyOverlayForNextTurn();
+  pendingOverlay = null;
 }
 
 function parseSharedStateIfPresent() {
@@ -8259,7 +8300,9 @@ document.getElementById('mode-select').addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!document.getElementById('mode-select').classList.contains('hidden')) closeModeSelect();
+  else if ((isOverlayVisible('ready-overlay') || isOverlayVisible('cpu-side-select')) && !document.querySelector('.sheet, #fr-veil, .award-pop')) document.getElementById('menu-btn').click();
 });
+for (const b of document.querySelectorAll('.menu-back-btn')) b.addEventListener('click', () => document.getElementById('menu-btn').click());
 
 document.getElementById('announce').addEventListener('click', hideAnnouncement);
 
@@ -9428,17 +9471,13 @@ renderActiveChallengesMenu();
 updateScore();
 
 if (!parseSharedStateIfPresent()) {
-  const restored = restoreSession(selectedMode);
+  const restored = savedGame(selectedMode) && restoreSession(selectedMode);
   if (!restored) {
     setControlVisibility();
     setCpuFaceVisibility();
     setCpuChatVisibility();
     renderBoard();
   }
-}
-
-if (!onePlayer && !asyncMode && document.getElementById('mode-select').classList.contains('hidden')) {
-  showReadyOverlayForNextTurn();
 }
 
 setTimeout(sizeBoard, 40);
@@ -9508,8 +9547,8 @@ function friendAdapter() {
     game: CH ? 'chess' : 'checkers', name: CH ? 'chess' : 'checkers', site: CH ? 'playonlinechess.org' : 'playonlinecheckers.org', caps: false, tone: 'good', sides: [FIRST, SECOND],
     saves: ['persistCurrentModeSession'], sideName: (s) => formatSide(s).toLowerCase().replace(/^./, x => x.toUpperCase()),
     busy: () => busy, moves: () => moveHistory, save() { persistCurrentModeSession(); },
-    enter() { clearCpuTauntTimers(); onePlayer = false; asyncMode = true; hideAllOverlays(); setCpuFaceVisibility(); setCpuChatVisibility(); },
-    leave() { asyncMode = false; asyncSeat = null; asyncGameId = null; turnBoard(false); scores[FIRST] = scores[SECOND] = 0; updateScore(); resetPosition(); hideAllOverlays(); renderBoard(); },
+    enter() { pendingOverlay = null; clearCpuTauntTimers(); onePlayer = false; asyncMode = true; hideAllOverlays(); setCpuFaceVisibility(); setCpuChatVisibility(); },
+    leave() { noLiveGame = true; pendingOverlay = null; asyncMode = false; asyncSeat = null; asyncGameId = null; turnBoard(false); scores[FIRST] = scores[SECOND] = 0; updateScore(); resetPosition(); hideAllOverlays(); renderBoard(); },
     menu() { returnToModeSelect(); },
     begin(side, id) { asyncSeat = side; asyncGameId = id; done = ''; hideAllOverlays(); turnBoard(side === SECOND); },
     set(list) {
