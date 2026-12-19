@@ -101,6 +101,9 @@
   .more-games { display: inline-block; margin: 16px auto 0; padding: 7px 14px; border-radius: 999px; border: 1px solid currentColor; font-size: 13px; font-weight: 700; color: inherit; text-decoration: none; opacity: 0.8; transition: opacity 150ms ease, transform 150ms ease; }
   .more-games:hover, .more-games:focus-visible { opacity: 1; transform: translateY(-1px); }
   .overlay .more-games { align-self: center; }
+  .more-games-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 16px auto 0; font-size: 13px; font-weight: 700; }
+  .more-games-row > span { opacity: 0.7; margin-right: 2px; }
+  .more-games-row .more-games { margin: 0; }
 
   #topbar {
     padding:
@@ -2469,6 +2472,7 @@
     font-weight: 800; font-size: 15px; padding: 0 12px; cursor: pointer; white-space: nowrap; flex: 0 0 auto; position: relative;
   }
   #puzzle-btn:hover, #stats-btn:hover { border-color: #4a7fb8; }
+  .new-dot { position: relative; }
   .new-dot::after {
     content: ''; position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%;
     background: #ff6b5e; box-shadow: 0 0 0 2px #061225;
@@ -2862,7 +2866,7 @@
         </div>
         <button class="mode-close-btn" id="mode-close-btn">Back to game</button>
       </div>
-      <a class="more-games" href="https://connect4game.com" target="_blank" rel="noopener">More games: <strong>Connect 4</strong> <span aria-hidden="true">→</span></a>
+      <div class="more-games-row"><span>More games</span><a class="more-games" href="https://playonlinecheckers.org" target="_blank" rel="noopener"><strong>Checkers</strong> <span aria-hidden="true">→</span></a><a class="more-games" href="https://connect4game.com" target="_blank" rel="noopener"><strong>Connect 4</strong> <span aria-hidden="true">→</span></a></div>
       <p class="site-credits">Chess pieces by <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces" target="_blank" rel="noopener">Cburnett</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></p>
       <div id="active-challenges" class="hidden">
         <h3>Active Link Challenges</h3>
